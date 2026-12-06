@@ -6,6 +6,8 @@ import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { SettingsService } from './settings.service';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { Permissions } from '../../common/decorators/permissions.decorator';
 import { getUploadsDir } from '../../common/uploads-path';
 
 const logoStorage = diskStorage({
@@ -18,16 +20,22 @@ const logoStorage = diskStorage({
 
 @ApiTags('settings')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('settings')
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
-  @Get() get() { return this.settingsService.get(); }
-  @Patch() update(@Body() dto: UpdateSettingsDto) { return this.settingsService.update(dto); }
+  @Get()
+  @Permissions('settings.view')
+  get() { return this.settingsService.get(); }
+
+  @Patch()
+  @Permissions('settings.edit')
+  update(@Body() dto: UpdateSettingsDto) { return this.settingsService.update(dto); }
 
   // Company logo stays on local disk (not part of the product-image MySQL requirement)
   @Post('upload-logo')
+  @Permissions('settings.edit')
   @UseInterceptors(FileInterceptor('file', {
     storage: logoStorage,
     fileFilter: (_req, file, cb) => {

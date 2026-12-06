@@ -4,7 +4,7 @@
   "backToSales": "العودة إلى المبيعات",
   "viewDeleted": "عرض المحذوفة",
   "exportPDF": "تصدير PDF",
-  "searchPlaceholder": "البحث عن فاتورة أو عميل...",
+  "searchPlaceholder": "البحث عن فاتورة، عميل، منتج، SKU، IMEI...",
   "records": "{count} سجل",
   "noSalesYet": "لا توجد مبيعات حتى الآن",
   "noDeletedSales": "لا توجد مبيعات محذوفة",
@@ -14,7 +14,10 @@
   "walkIn": "عميل عابر",
   "filters": {
     "paymentStatus": "حالة الدفع",
-    "status": "الحالة"
+    "status": "الحالة",
+    "from": "من",
+    "to": "إلى",
+    "clear": "مسح الفلاتر"
   },
   "paymentStatuses": {
     "PAID": "مدفوع",
@@ -74,7 +77,25 @@
     "refund": "استرداد",
     "imei": "IMEI",
     "imeis": "IMEIs",
-    "processing": "قيد المعالجة..."
+    "processing": "قيد المعالجة...",
+    "refunded": "مسترد",
+    "refundSelected": "استرداد المحدد ({count})",
+    "refundRemaining": "استرداد المتبقي"
+  },
+  "refundsPage": {
+    "title": "العناصر المستردة",
+    "all": "كل عمليات الاسترداد",
+    "active": "نشطة",
+    "items": "العناصر",
+    "amount": "المبلغ",
+    "full": "استرداد كامل",
+    "partial": "استرداد جزئي",
+    "empty": "لا توجد عمليات استرداد"
+  },
+  "refundHistory": {
+    "title": "سجل الاسترداد",
+    "cancelled": "ملغى",
+    "cancelRefund": "إلغاء الاسترداد"
   },
   "restoreConfirm": {
     "title": "استعادة البيع؟",
@@ -90,6 +111,8 @@
     "deleteSuccess": "تم حذف البيع بنجاح",
     "deleteFailed": "فشل حذف البيع",
     "restoreSuccess": "تم استعادة البيع بنجاح",
-    "restoreFailed": "فشل استعادة البيع"
+    "restoreFailed": "فشل استعادة البيع",
+    "refundCancelled": "تم إلغاء الاسترداد",
+    "refundCancelFailed": "فشل إلغاء الاسترداد"
   }
 }

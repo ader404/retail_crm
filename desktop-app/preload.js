@@ -11,7 +11,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   runMigration: (config) => ipcRenderer.invoke('database:migrate', config),
   createAdmin: (data) => ipcRenderer.invoke('db:createAdmin', data),
   completeSetup: (config) => ipcRenderer.invoke('setup:complete', config),
+  completeLicenseOnly: () => ipcRenderer.invoke('setup:complete-license-only'),
   backupDatabase: () => ipcRenderer.invoke('database:backup'),
   restoreDatabase: () => ipcRenderer.invoke('database:restore'),
   resetConfig: () => ipcRenderer.invoke('config:reset'),
+  validateLicense: (licenseKey) => ipcRenderer.invoke('license:validate', licenseKey),
 })

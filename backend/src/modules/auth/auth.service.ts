@@ -23,8 +23,9 @@ export class AuthService {
     userAgent?: string,
     rememberMe: boolean = false,
   ) {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
+    // Case-insensitive on PostgreSQL too, so "Admin@Shop.com" still finds "admin@shop.com".
+    const user = await this.prisma.user.findFirst({
+      where: { email: { equals: email, ...this.prisma.ci } } as any,
     });
 
     if (!user) {
@@ -92,6 +93,7 @@ export class AuthService {
     return {
       access_token: jwtToken,
       session_token: session.token,
+      refresh_token: session.refreshToken,
       user: {
         ...userPayload,
         mustChangePassword: user.mustChangePassword,
@@ -237,6 +239,27 @@ export class AuthService {
     );
 
     return { message: 'Account unlocked successfully' };
+  }
+
+  async refreshTokens(refreshToken: string, rememberMe: boolean = false) {
+    const session = await this.sessionService.rotateRefreshToken(refreshToken, rememberMe);
+
+    if (!session) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    const { password: _, ...userPayload } = session.user;
+    const jwtToken = this.jwt.sign(userPayload);
+
+    return {
+      access_token: jwtToken,
+      session_token: session.token,
+      refresh_token: session.refreshToken,
+      user: {
+        ...userPayload,
+        mustChangePassword: session.user.mustChangePassword,
+      },
+    };
   }
 
   async hashPassword(password: string): Promise<string> {

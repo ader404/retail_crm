@@ -39,9 +39,20 @@ export class ImeiService {
         errors.push(`IMEI "${imei}" already exists`);
         continue;
       }
-      const device = await this.prisma.imeiDevice.create({
-        data: { productId, imei },
-      });
+      let device;
+      try {
+        device = await this.prisma.imeiDevice.create({
+          data: { productId, imei },
+        });
+      } catch (err: any) {
+        // A concurrent registration of the same IMEI must surface as a friendly
+        // per-item error, not an unhandled P2002 (500).
+        if (err?.code === 'P2002') {
+          errors.push(`IMEI "${imei}" already exists`);
+          continue;
+        }
+        throw err;
+      }
       results.push(device);
     }
 
@@ -99,6 +110,49 @@ export class ImeiService {
   async markAsSold(deviceIds: string[], saleId: string) {
     await this.prisma.imeiDevice.updateMany({
       where: { id: { in: deviceIds }, status: 'AVAILABLE' },
+      data: { status: 'SOLD', saleId },
+    });
+  }
+
+  // Transactional variant: accepts PrismaClient or TransactionClient.
+  // productQuantities maps productId -> quantity being sold, so every device
+  // must belong to one of the sold products and the per-product device counts
+  // must match the sold quantities (prevents cross-product IMEI fraud and
+  // selling more devices than units).
+  async markAsSoldTx(tx: any, deviceIds: string[], saleId: string, productQuantities?: Map<string, number>) {
+    if (!deviceIds.length) return;
+    // Validate all devices exist, are AVAILABLE, and belong to the same product
+    const devices = await tx.imeiDevice.findMany({
+      where: { id: { in: deviceIds } },
+      select: { id: true, status: true, productId: true },
+    });
+    if (devices.length !== deviceIds.length) {
+      throw new BadRequestException('One or more IMEI devices not found');
+    }
+    const notAvailable = devices.filter(d => d.status !== 'AVAILABLE');
+    if (notAvailable.length > 0) {
+      throw new BadRequestException(`${notAvailable.length} IMEI device(s) are not available for sale`);
+    }
+
+    if (productQuantities) {
+      for (const device of devices) {
+        if (!productQuantities.has(device.productId)) {
+          throw new BadRequestException('IMEI device does not belong to a product in this sale');
+        }
+      }
+      const counts = new Map<string, number>();
+      for (const device of devices) {
+        counts.set(device.productId, (counts.get(device.productId) ?? 0) + 1);
+      }
+      for (const [productId, count] of counts) {
+        if ((productQuantities.get(productId) ?? 0) !== count) {
+          throw new BadRequestException('The number of selected IMEI devices does not match the quantity sold');
+        }
+      }
+    }
+
+    await tx.imeiDevice.updateMany({
+      where: { id: { in: deviceIds } },
       data: { status: 'SOLD', saleId },
     });
   }

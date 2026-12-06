@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
-import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, X, Package, ScanBarcode, User, Clock, Edit2, Smartphone } from 'lucide-react'
+import { Search, Plus, Minus, Trash2, ShoppingCart, CreditCard, Banknote, X, Package, ScanBarcode, User, Clock, Edit2, Smartphone, ChevronUp, ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
 import { Button } from '@/components/ui/button'
@@ -27,9 +27,19 @@ interface Product {
   id: string; name: string; sku: string; barcode?: string; sellingPrice: number; costPrice: number; imageUrl?: string
   category: { name: string }; brand?: { name: string }
   inventory?: { quantity: number } | null; trackImei?: boolean
+  _count?: { imeiDevices: number }
 }
 interface Customer { id: string; name: string; phone?: string }
-interface CartItem { product: Product; quantity: number; price: number; discount: number; imeiDeviceIds?: string[]; imeiNumbers?: string[] }
+interface CartItem { lineId: string; product: Product; quantity: number; price: number; discount: number; imeiDeviceIds?: string[]; imeiNumbers?: string[] }
+
+// Unique per-line key; falls back to product id for held sales persisted by older versions
+function lineKey(item: CartItem): string {
+  return item.lineId ?? item.product.id
+}
+
+function makeLineId(): string {
+  return `line-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
 
 export default function POSPage() {
   const t = useTranslations('pos')
@@ -45,6 +55,8 @@ export default function POSPage() {
   const [customerId, setCustomerId] = useState('')
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState<CartItem[]>([])
+  // Mobile only: the cart is a collapsible bottom panel so it never hides the product grid.
+  const [cartOpen, setCartOpen] = useState(false)
   const [discount, setDiscount] = useState(0)
   const [discountType, setDiscountType] = useState<'PERCENTAGE' | 'FIXED_AMOUNT'>('PERCENTAGE')
   const [paymentMethod, setPaymentMethod] = useState('CASH')
@@ -166,7 +178,7 @@ async function handleBarcode(code: string) {
           if (available) {
             const product = products.find((p: any) => p.id === available.productId)
             if (product) {
-              setCart(prev => [...prev, { product, quantity: 1, price: product.sellingPrice, discount: 0, imeiDeviceIds: [available.id], imeiNumbers: [available.imei] }])
+              setCart(prev => [...prev, { lineId: makeLineId(), product, quantity: 1, price: product.sellingPrice, discount: 0, imeiDeviceIds: [available.id], imeiNumbers: [available.imei] }])
               setSearch('')
               return
             }
@@ -226,17 +238,27 @@ async function handleBarcode(code: string) {
       return
     }
     const stock = getStock(product)
+    // One cart line per product — IMEI devices always merge into the product's
+    // single line, so a product can never appear twice in the cart.
     const existing = cart.find(i => i.product.id === product.id)
     const currentQty = existing?.quantity ?? 0
     if (currentQty >= stock) { toast.error(t('toast.noMoreStock')); return }
     setCart(prev => {
-      if (existing) {
-        if (product.trackImei && imeiDeviceId) {
-          return [...prev, { product, quantity: 1, price: product.sellingPrice, discount: 0, imeiDeviceIds: [imeiDeviceId], imeiNumbers: imeiNumber ? [imeiNumber] : [] }]
-        }
-        return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i)
+      if (existing && imeiDeviceId) {
+        // Barcode-scanned IMEI joins the product's grouped line
+        return prev.map(i => lineKey(i) === lineKey(existing)
+          ? {
+              ...i,
+              quantity: i.quantity + 1,
+              imeiDeviceIds: [...(i.imeiDeviceIds || []), imeiDeviceId],
+              imeiNumbers: imeiNumber ? [...(i.imeiNumbers || []), imeiNumber] : (i.imeiNumbers || []),
+            }
+          : i)
       }
-      return [...prev, { product, quantity: 1, price: product.sellingPrice, discount: 0, ...(imeiDeviceId ? { imeiDeviceIds: [imeiDeviceId], imeiNumbers: imeiNumber ? [imeiNumber] : [] } : {}) }]
+      if (existing) {
+        return prev.map(i => lineKey(i) === lineKey(existing) ? { ...i, quantity: i.quantity + 1 } : i)
+      }
+      return [...prev, { lineId: makeLineId(), product, quantity: 1, price: product.sellingPrice, discount: 0, ...(imeiDeviceId ? { imeiDeviceIds: [imeiDeviceId], imeiNumbers: imeiNumber ? [imeiNumber] : [] } : {}) }]
     })
   }
 
@@ -247,27 +269,37 @@ async function handleBarcode(code: string) {
       .filter((d: any) => selectedImeis.includes(d.id))
       .map((d: any) => d.imei)
     setCart(prev => {
+      // Group into the product's single line: selecting IMEIs twice yields one
+      // line carrying all chosen devices, never a duplicate product row.
       const existing = prev.find(i => i.product.id === product.id)
       if (existing) {
-        const mergedImeis = [...(existing.imeiDeviceIds || []), ...selectedImeis]
-        const mergedNumbers = [...(existing.imeiNumbers || []), ...selectedNumbers]
-        return prev.map(i => i.product.id === product.id ? { ...i, quantity: mergedImeis.length, imeiDeviceIds: mergedImeis, imeiNumbers: mergedNumbers } : i)
+        const mergedImeis = [...new Set([...(existing.imeiDeviceIds || []), ...selectedImeis])]
+        const mergedNumbers = [...(existing.imeiNumbers || []), ...selectedNumbers.filter((n: string) => !(existing.imeiNumbers || []).includes(n))]
+        return prev.map(i => lineKey(i) === lineKey(existing)
+          ? { ...i, quantity: mergedImeis.length, imeiDeviceIds: mergedImeis, imeiNumbers: mergedNumbers }
+          : i)
       }
-      return [...prev, { product, quantity: selectedImeis.length, price: product.sellingPrice, discount: 0, imeiDeviceIds: selectedImeis, imeiNumbers: selectedNumbers }]
+      return [...prev, { lineId: makeLineId(), product, quantity: selectedImeis.length, price: product.sellingPrice, discount: 0, imeiDeviceIds: selectedImeis, imeiNumbers: selectedNumbers }]
     })
     setImeiDialogProduct(null)
     setSelectedImeis([])
   }
 
   function updateQty(id: string, delta: number) {
-    setCart(prev => prev.map(i => i.product.id === id ? { ...i, quantity: Math.max(1, i.quantity + delta) } : i))
+    setCart(prev => prev.map(i => {
+      if (lineKey(i) !== id) return i
+      // An IMEI line can never claim more units than the selected devices.
+      const max = i.imeiDeviceIds?.length
+      const next = Math.max(1, i.quantity + delta)
+      return { ...i, quantity: max ? Math.min(next, max) : next }
+    }))
   }
 
   function updatePrice(id: string, price: number) {
-    setCart(prev => prev.map(i => i.product.id === id ? { ...i, price } : i))
+    setCart(prev => prev.map(i => lineKey(i) === id ? { ...i, price } : i))
   }
 
-  function removeFromCart(id: string) { setCart(prev => prev.filter(i => i.product.id !== id)) }
+  function removeFromCart(id: string) { setCart(prev => prev.filter(i => lineKey(i) !== id)) }
 
   function handleEditItem(item: CartItem) {
     setEditingItem(item)
@@ -275,10 +307,13 @@ async function handleBarcode(code: string) {
 
   function handleSaveEditedItem(itemId: string, updates: { quantity: number; price: number; discount: number; discountType: 'PERCENTAGE' | 'FIXED_AMOUNT' }) {
     setCart(prev => prev.map(i => {
-      if (i.product.id === itemId) {
+      if (lineKey(i) === itemId) {
+        // IMEI lines: quantity is dictated by the selected devices (the backend
+        // validates device count == quantity per product).
+        const quantity = i.imeiDeviceIds?.length ? i.imeiDeviceIds.length : updates.quantity
         return {
           ...i,
-          quantity: updates.quantity,
+          quantity,
           price: updates.price,
           discount: updates.discount
         }
@@ -324,8 +359,11 @@ async function handleBarcode(code: string) {
     setHeldSales(prev => prev.filter(s => s.id !== id))
   }
 
-  const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0)
-  const discountAmount = discountType === 'PERCENTAGE' ? (subtotal * discount / 100) : discount
+  // Line total matches backend semantics: (sellingPrice - fixed per-unit discount) * quantity.
+  // Percentage discount is clamped at 100% exactly like the backend, so what
+  // the cashier sees is always what will actually be charged.
+  const subtotal = cart.reduce((s, i) => s + (i.price - i.discount) * i.quantity, 0)
+  const discountAmount = discountType === 'PERCENTAGE' ? (subtotal * Math.min(discount, 100) / 100) : discount
   const total = Math.max(0, subtotal - discountAmount)
   const paidAmount = amountPaid ? Number(amountPaid) : (paymentMethod === 'CASH' && cashReceived ? Number(cashReceived) : total)
   const change = paymentMethod === 'CASH' ? Math.max(0, Number(cashReceived) - total) : 0
@@ -382,6 +420,17 @@ async function handleBarcode(code: string) {
                   onKeyDown={handleSearchKeyDown}
                 />
               </div>
+              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                <SelectTrigger className="h-9 w-[140px]">
+                  <SelectValue placeholder={t('productFilters.allCategories')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('productFilters.allCategories')}</SelectItem>
+                  {categories.map((c: any) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Select value={selectedBrand} onValueChange={setSelectedBrand}>
                 <SelectTrigger className="h-9 w-[140px]">
                   <SelectValue placeholder={t('productFilters.allBrands')} />
@@ -451,28 +500,40 @@ async function handleBarcode(code: string) {
 
         {/* Right — cart */}
         <div className="flex flex-col w-full lg:w-80 xl:w-96 border-t lg:border-t-0">
-          <div className="p-3 md:p-4 border-b flex items-center gap-2">
+          <div
+            className="p-3 md:p-4 border-b flex items-center gap-2 cursor-pointer lg:cursor-default select-none"
+            role="button"
+            aria-expanded={cartOpen}
+            onClick={() => setCartOpen(o => !o)}
+          >
             <ShoppingCart className="h-4 w-4" />
             <span className="font-medium text-sm">{t('cart.title')}</span>
-            <Badge variant="secondary" className="ml-auto">{t('cart.items', { count: cart.length })}</Badge>
+            <Badge variant="secondary">{t('cart.items', { count: cart.length })}</Badge>
+            {/* Collapsed on mobile: show the running total so the cart is still readable at a glance */}
+            {!cartOpen && cart.length > 0 && (
+              <span className="text-sm font-semibold lg:hidden">{formatCurrency(total)}</span>
+            )}
             <Button
               variant="outline"
               size="icon"
-              className="h-8 w-8"
-              onClick={() => setHoldSalesOpen(true)}
+              className="h-8 w-8 ml-auto"
+              onClick={(e) => { e.stopPropagation(); setHoldSalesOpen(true) }}
               title="Hold/Resume Sales"
             >
               <Clock className="h-4 w-4" />
             </Button>
+            <span className="lg:hidden h-8 w-8 flex items-center justify-center rounded-md border">
+              {cartOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+            </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto max-h-[50vh] lg:max-h-none">
+          <div className={`flex-1 overflow-y-auto max-h-[40vh] lg:max-h-none ${cartOpen ? '' : 'hidden lg:block'}`}>
             {cart.length === 0 ? (
               <div className="h-full flex items-center justify-center text-sm text-muted-foreground">{t('cart.empty')}</div>
             ) : (
               <div className="divide-y">
                 {cart.map(item => (
-                    <div key={item.product.id} className="p-3 space-y-2">
+                    <div key={lineKey(item)} className="p-3 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
                           <div className="text-sm font-medium truncate">{item.product.name}</div>
@@ -489,7 +550,7 @@ async function handleBarcode(code: string) {
                           <Input
                             type="number" min="0" step="0.01"
                             value={item.price}
-                            onChange={e => updatePrice(item.product.id, Number(e.target.value))}
+                            onChange={e => updatePrice(lineKey(item), Number(e.target.value))}
                             className="h-7 text-xs mt-1 w-28"
                           />
                       </div>
@@ -497,18 +558,18 @@ async function handleBarcode(code: string) {
                         <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => handleEditItem(item)} title="Edit item">
                           <Edit2 className="h-3 w-3" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => removeFromCart(item.product.id)}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => removeFromCart(lineKey(item))}>
                           <X className="h-3 w-3" />
                         </Button>
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1">
-                        <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQty(item.product.id, -1)}><Minus className="h-3 w-3" /></Button>
+                        <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQty(lineKey(item), -1)}><Minus className="h-3 w-3" /></Button>
                         <span className="w-8 text-center text-sm">{item.quantity}</span>
-                        <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQty(item.product.id, 1)}><Plus className="h-3 w-3" /></Button>
+                        <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQty(lineKey(item), 1)}><Plus className="h-3 w-3" /></Button>
                       </div>
-                      <span className="text-sm font-medium">{formatCurrency(item.price * item.quantity)}</span>
+                      <span className="text-sm font-medium">{formatCurrency((item.price - item.discount) * item.quantity)}</span>
                     </div>
                   </div>
                 ))}
@@ -518,7 +579,7 @@ async function handleBarcode(code: string) {
 
           {/* Totals + checkout */}
           <div className="border-t p-3 md:p-4 space-y-2">
-            <div className="space-y-1.5 text-sm">
+            <div className={`space-y-1.5 text-sm ${cartOpen ? '' : 'hidden lg:block'}`}>
               <div className="flex justify-between text-muted-foreground"><span>{t('totals.subtotal')}</span><span>{formatCurrency(subtotal)}</span></div>
               <div className="flex items-center gap-2">
                 <Select value={discountType} onValueChange={(v: 'PERCENTAGE' | 'FIXED_AMOUNT') => setDiscountType(v)}>
@@ -530,7 +591,7 @@ async function handleBarcode(code: string) {
                     <SelectItem value="FIXED_AMOUNT">{t('totals.fixedAmount')}</SelectItem>
                   </SelectContent>
                 </Select>
-                <Input type="number" min="0" step="0.01" value={discount || ''} placeholder="0.00" onChange={e => setDiscount(Number(e.target.value))} className="h-7 flex-1 text-right text-sm" />
+                <Input type="number" min="0" max={discountType === 'PERCENTAGE' ? 100 : undefined} step="0.01" value={discount || ''} placeholder="0.00" onChange={e => setDiscount(Number(e.target.value))} className="h-7 flex-1 text-right text-sm" />
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-xs text-muted-foreground">

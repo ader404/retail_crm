@@ -313,9 +313,11 @@ export default function ReportsPage() {
           {[
             { key: 'overview', label: t('tabs.overview') },
             { key: 'profit', label: t('tabs.profit') },
-            { key: 'loans', label: t('tabs.loans') },
+            { key: 'receivables', label: t('tabs.receivables') },
             { key: 'purchases', label: t('tabs.purchases') },
             { key: 'cashflow', label: t('tabs.cashflow') },
+            { key: 'loans', label: t('tabs.loans') },
+            { key: 'payables', label: t('tabs.payables') },
             { key: 'cheques', label: tc('navigation.cheques') },
           ].map((tabItem) => (
             <button
@@ -1042,8 +1044,7 @@ export default function ReportsPage() {
                 <p className="text-sm font-medium mb-4">{t('cashflow.inflowBreakdown')}</p>
                 <div className="space-y-3">
                   {[
-                    { key: 'salesRevenue', label: t('cashflow.salesRevenue'), value: cashflowData?.salesRevenue ?? 0, color: '#6366f1' },
-                    { key: 'customerPayments', label: t('cashflow.customerPayments'), value: cashflowData?.customerPayments ?? 0, color: '#8b5cf6' },
+                    { key: 'customerPayments', label: t('cashflow.customerPayments'), value: cashflowData?.customerPayments ?? 0, color: '#6366f1' },
                     { key: 'loanRepayments', label: t('cashflow.loanRepayments'), value: cashflowData?.loanRepayments ?? 0, color: '#ec4899' },
                   ].map((item) => {
                     const total = (cashflowData?.totalInflow ?? 0)
@@ -1067,7 +1068,6 @@ export default function ReportsPage() {
                 <p className="text-sm font-medium mb-4">{t('cashflow.outflowBreakdown')}</p>
                 <div className="space-y-3">
                   {[
-                    { key: 'purchaseOrders', label: t('cashflow.purchaseOrders'), value: cashflowData?.purchaseOrders ?? 0, color: '#f59e0b' },
                     { key: 'expenses', label: t('cashflow.expenses'), value: cashflowData?.expenses ?? 0, color: '#10b981' },
                     { key: 'supplierPayments', label: t('cashflow.supplierPayments'), value: cashflowData?.supplierPayments ?? 0, color: '#3b82f6' },
                   ].map((item) => {

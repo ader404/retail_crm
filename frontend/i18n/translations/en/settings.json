@@ -52,5 +52,28 @@
     "languageUpdateFailed": "Failed to update language preference",
     "languageChanged": "Language changed to {language}",
     "languageChangeFailed": "Failed to change language"
+  },
+  "license": {
+    "title": "License",
+    "description": "Your installation is licensed and activated for this device",
+    "license": "License",
+    "active": "License active",
+    "invalid": "License not active",
+    "product": "Product",
+    "expiresOn": "Expires on",
+    "unknown": "Unknown",
+    "never": "Never",
+    "deviceBound": "Device bound",
+    "yes": "Yes",
+    "no": "No",
+    "maxDevices": "Max devices",
+    "features": "Features",
+    "none": "None",
+    "refresh": "Refresh",
+    "noLicenseFound": "No license file found",
+    "enterKeyPrompt": "Enter the license key provided by your distributor to activate this installation.",
+    "activate": "Activate",
+    "activated": "License activated successfully",
+    "activationFailed": "License activation failed"
   }
 }

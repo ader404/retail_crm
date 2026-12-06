@@ -1,16 +1,17 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { Prisma } from '@prisma/client';
 import { CreateProductDto } from './dto/create-product.dto';
 import { CreateCategoryDto, CreateBrandDto } from './dto/create-category.dto';
 import { BulkProductPurchaseDto } from './dto/bulk-product-purchase.dto';
 import { PaginationDto, PaginatedResult } from '../../common/dto/pagination.dto';
 
-const PRODUCT_INCLUDE = {
+const PRODUCT_INCLUDE: Prisma.ProductInclude = {
   category: true,
   brand: true,
   supplier: true,
   inventory: true,
-  image: { select: { id: true } }, // just check existence, never load binary data here
+  image: { select: { id: true } },
   _count: {
     select: {
       imeiDevices: {
@@ -113,6 +114,22 @@ export class ProductsService {
     const productData = { ...rest, sku };
 
     const product = await this.prisma.$transaction(async (tx) => {
+      // A product is identified by its name within a category. Two entries for
+      // the same product — one IMEI-tracked, one with a plain quantity — would
+      // surface as duplicate tiles at POS, so block it here and guide the user
+      // to stock the existing product instead.
+      const duplicate = await tx.product.findFirst({
+        where: {
+          categoryId: dto.categoryId,
+          name: { equals: dto.name.trim() },
+        },
+      });
+      if (duplicate) {
+        throw new ConflictException(
+          `"${duplicate.name}" already exists in this category — select it at POS and add stock via Inventory or register its IMEI devices instead of creating a duplicate`,
+        );
+      }
+
       const product = await tx.product.create({ data: productData as any, include: PRODUCT_INCLUDE });
 
       // IMEI-tracked products get their stock from registered IMEI devices
@@ -162,8 +179,26 @@ export class ProductsService {
   }
 
   async update(id: string, dto: Partial<CreateProductDto>) {
-    await this.prisma.product.findUniqueOrThrow({ where: { id } });
-    const product = await this.prisma.product.update({ where: { id }, data: dto as any, include: PRODUCT_INCLUDE });
+    const target = await this.prisma.product.findUniqueOrThrow({ where: { id } });
+    // quantity/minStock are inventory fields, not Product columns — strip to avoid Prisma error
+    const { quantity, minStock, sku: _ignoredSku, ...rest } = dto;
+
+    // Renaming a product onto an existing name in the same category would
+    // create the same duplicate-product situation as creation.
+    if (rest.name) {
+      const duplicate = await this.prisma.product.findFirst({
+        where: {
+          categoryId: rest.categoryId ?? target.categoryId,
+          name: { equals: String(rest.name).trim() },
+          id: { not: id },
+        },
+      });
+      if (duplicate) {
+        throw new ConflictException(`"${duplicate.name}" already exists in this category`);
+      }
+    }
+
+    const product = await this.prisma.product.update({ where: { id }, data: rest, include: PRODUCT_INCLUDE });
     return withImageUrl(product);
   }
 
@@ -234,8 +269,34 @@ export class ProductsService {
     return this.prisma.$transaction(async (tx) => {
       const createdProducts: Array<any> = [];
 
-      // Create products
+      // Merge repeated lines for the same product within this batch so a single
+      // order cannot create two entries for one product.
+      const merged = new Map<string, any>();
       for (const item of dto.products) {
+        const key = item.name.trim().toLowerCase() + '|' + item.categoryId;
+        if (merged.has(key)) {
+          merged.get(key).quantity += item.quantity;
+        } else {
+          merged.set(key, { ...item, name: item.name.trim(), quantity: item.quantity });
+        }
+      }
+
+      // Create products (or attach to products that already exist: restocking an
+      // existing product must NEVER create a duplicate — the PO item simply
+      // references the existing product and receive() adds the inventory).
+      for (const item of merged.values()) {
+        const existingProduct = await tx.product.findFirst({
+          where: {
+            categoryId: item.categoryId,
+            name: { equals: item.name },
+          },
+        });
+
+        if (existingProduct) {
+          createdProducts.push({ ...existingProduct, quantity: item.quantity, reused: true });
+          continue;
+        }
+
         // Check if SKU already exists
         const existing = await tx.product.findUnique({ where: { sku: item.sku } });
         if (existing) {

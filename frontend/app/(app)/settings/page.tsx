@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Building2, Image as ImageIcon, Languages } from 'lucide-react'
+import { Building2, Image as ImageIcon, Languages, ShieldCheck, AlertCircle, Clock } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslations } from 'next-intl'
 import { useLocale } from '@/components/providers/locale-provider'
@@ -46,6 +46,10 @@ export default function SettingsPage() {
   const { data: settings, isLoading: settingsLoading } = useQuery<Settings>({
     queryKey: ['settings'],
     queryFn: () => api.get('/settings').then((r) => r.data),
+  })
+  const { data: license, isLoading: licenseLoading } = useQuery({
+    queryKey: ['license'],
+    queryFn: () => api.get('/license').then((r) => r.data),
   })
   const [settingsForm, setSettingsForm] = useState(defaultSettingsForm)
   const [logoUploading, setLogoUploading] = useState(false)
@@ -211,6 +215,73 @@ export default function SettingsPage() {
                 <Button type="submit" disabled={updateSettingsMutation.isPending}>{updateSettingsMutation.isPending ? t('saving') : t('company.saveButton')}</Button>
               </div>
             </form>
+          )}
+        </section>
+
+        <section className="space-y-4">
+          <div className="text-center">
+            <h2 className="text-sm font-semibold flex items-center justify-center gap-2"><ShieldCheck className="h-4 w-4" />{t('license.title')}</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">{t('license.description')}</p>
+          </div>
+
+          {licenseLoading ? (
+            <div className="text-sm text-muted-foreground text-center">{t('loading')}</div>
+          ) : license?.valid ? (
+            <div className="rounded-lg border bg-card p-4 space-y-3">
+              <div className="flex items-center gap-3 p-3 rounded-md bg-green-50 border border-green-200">
+                <ShieldCheck className="h-5 w-5 text-green-600" />
+                <div>
+                  <p className="text-sm font-medium text-green-800">{t('license.active')}</p>
+                  <p className="text-xs text-green-600">{t('license.product')}: {license.license?.product || 'ADERUIX POS'}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="space-y-1">
+                  <p className="text-muted-foreground">{t('license.expiresOn')}</p>
+                  <p className="font-medium">{license.license?.expiresAt ? new Date(license.license.expiresAt).toLocaleDateString() : t('license.unknown')}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-muted-foreground">{t('license.deviceBound')}</p>
+                  <p className="font-medium">{license.license?.deviceFingerprint ? t('license.yes') : t('license.no')}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-muted-foreground">{t('license.features')}</p>
+                  <p className="font-medium">{license.license?.features?.join(', ') || t('license.none')}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-muted-foreground">{t('license.maxDevices')}</p>
+                  <p className="font-medium">{license.license?.maxDevices || 1}</p>
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <Button variant="outline" onClick={() => queryClient.invalidateQueries({ queryKey: ['license'] })}>{t('license.refresh')}</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border bg-card p-4 space-y-3">
+              <div className="flex items-center gap-3 p-3 rounded-md bg-red-50 border border-red-200">
+                <AlertCircle className="h-5 w-5 text-red-600" />
+                <div>
+                  <p className="text-sm font-medium text-red-800">{t('license.invalid')}</p>
+                  <p className="text-xs text-red-600">{license?.error || t('license.noLicenseFound')}</p>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">{t('license.enterKeyPrompt')}</p>
+              <div className="flex gap-2">
+                <Input placeholder="Enter license key" id="licenseKeyInput" />
+                <Button onClick={() => {
+                  const key = document.getElementById('licenseKeyInput') as HTMLInputElement;
+                  if (key?.value) {
+                    api.post('/license/activate', { licenseKey: key.value }).then(() => {
+                      queryClient.invalidateQueries({ queryKey: ['license'] });
+                      toast.success(t('license.activated'));
+                    }).catch(() => toast.error(t('license.activationFailed')));
+                  }
+                }}>{t('license.activate')}</Button>
+              </div>
+            </div>
           )}
         </section>
 

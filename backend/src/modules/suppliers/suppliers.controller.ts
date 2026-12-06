@@ -5,22 +5,28 @@ import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { CreateSupplierPaymentDto } from './dto/create-supplier-payment.dto';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { Permissions } from '../../common/decorators/permissions.decorator';
 
 @ApiTags('suppliers')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('suppliers')
 export class SuppliersController {
   constructor(private readonly suppliersService: SuppliersService) {}
 
   @Get()
+  @Permissions('suppliers.view')
   findAll(@Query() paginationDto: PaginationDto) {
     return this.suppliersService.findAll(paginationDto);
   }
 
-  @Get(':id') findOne(@Param('id') id: string) { return this.suppliersService.findOne(id); }
+  @Get(':id')
+  @Permissions('suppliers.view')
+  findOne(@Param('id') id: string) { return this.suppliersService.findOne(id); }
 
   @Get(':id/ledger')
+  @Permissions('suppliers.view')
   getSupplierLedger(
     @Param('id') id: string,
     @Query('startDate') startDate?: string,
@@ -34,6 +40,7 @@ export class SuppliersController {
   }
 
   @Get(':id/history')
+  @Permissions('suppliers.view')
   getSupplierHistory(
     @Param('id') id: string,
     @Query('startDate') startDate?: string,
@@ -46,8 +53,19 @@ export class SuppliersController {
     );
   }
 
-  @Post() create(@Body() dto: CreateSupplierDto) { return this.suppliersService.create(dto); }
-  @Post('payments') createPayment(@Body() dto: CreateSupplierPaymentDto) { return this.suppliersService.createPayment(dto); }
-  @Patch(':id') update(@Param('id') id: string, @Body() dto: Partial<CreateSupplierDto>) { return this.suppliersService.update(id, dto); }
-  @Delete(':id') remove(@Param('id') id: string) { return this.suppliersService.remove(id); }
+  @Post()
+  @Permissions('suppliers.create')
+  create(@Body() dto: CreateSupplierDto) { return this.suppliersService.create(dto); }
+
+  @Post('payments')
+  @Permissions('suppliers.edit')
+  createPayment(@Body() dto: CreateSupplierPaymentDto) { return this.suppliersService.createPayment(dto); }
+
+  @Patch(':id')
+  @Permissions('suppliers.edit')
+  update(@Param('id') id: string, @Body() dto: Partial<CreateSupplierDto>) { return this.suppliersService.update(id, dto); }
+
+  @Delete(':id')
+  @Permissions('suppliers.delete')
+  remove(@Param('id') id: string) { return this.suppliersService.remove(id); }
 }

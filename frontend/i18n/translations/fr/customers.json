@@ -87,6 +87,19 @@
         "markUnpaid": "Marquer comme impayé"
       }
     },
+    "paymentHistory": {
+      "title": "Historique des paiements",
+      "empty": "Aucun paiement enregistré",
+      "allDebts": "Toutes les dettes en cours",
+      "table": {
+        "date": "Date",
+        "amount": "Montant",
+        "method": "Mode",
+        "appliedTo": "Appliqué à",
+        "notes": "Notes",
+        "recordedBy": "Enregistré par"
+      }
+    },
     "loans": {
       "title": "Historique des prêts",
       "table": {

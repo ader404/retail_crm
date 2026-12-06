@@ -1,9 +1,16 @@
+const path = require('path')
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Produces a minimal, self-contained Node server for Electron packaging.
   output: 'standalone',
-  // Disable Next.js telemetry for offline/desktop use
-  experimental: {},
+  experimental: {
+    // This repo is an npm workspace, so dependencies are hoisted to the
+    // monorepo root node_modules. Next must trace from the workspace root,
+    // otherwise the standalone output omits node_modules and the packaged
+    // Electron app fails with "Cannot find module 'next'".
+    outputFileTracingRoot: path.join(__dirname, '..'),
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '**' },

@@ -87,6 +87,19 @@
         "markUnpaid": "Mark as Unpaid"
       }
     },
+    "paymentHistory": {
+      "title": "Payment History",
+      "empty": "No payments recorded yet",
+      "allDebts": "All outstanding debts",
+      "table": {
+        "date": "Date",
+        "amount": "Amount",
+        "method": "Method",
+        "appliedTo": "Applied to",
+        "notes": "Notes",
+        "recordedBy": "Recorded by"
+      }
+    },
     "loans": {
       "title": "Loan History",
       "table": {

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogStickyActions } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -250,10 +250,10 @@ export default function EmployeesPage() {
               </TabsContent>
             </Tabs>
 
-            <div className="flex justify-end gap-2 pt-4 mt-4 border-t">
+            <DialogStickyActions className="justify-end mt-4">
               <Button type="button" variant="outline" onClick={closeDialog}>{tc('actions.cancel')}</Button>
               <Button type="submit" disabled={isPending}>{isPending ? t('list.dialog.saving') : tc('actions.save')}</Button>
-            </div>
+            </DialogStickyActions>
           </form>
         </DialogContent>
       </Dialog>

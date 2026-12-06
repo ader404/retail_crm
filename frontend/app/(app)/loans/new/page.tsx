@@ -227,7 +227,7 @@ export default function NewLoanPage() {
                           ) : (
                             suppliers.map((supplier: any) => (
                               <SelectItem key={supplier.id} value={supplier.id}>
-                                {supplier.name}
+                                {supplier.companyName}
                               </SelectItem>
                             ))
                           )}

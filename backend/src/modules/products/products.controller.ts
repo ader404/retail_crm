@@ -10,6 +10,8 @@ import { CreateCategoryDto, CreateBrandDto } from './dto/create-category.dto'
 import { BulkProductPurchaseDto } from './dto/bulk-product-purchase.dto'
 import { PaginationDto } from '../../common/dto/pagination.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { Permissions } from '../../common/decorators/permissions.decorator'
 
 const IMAGE_MIME_REGEX = /^image\/(jpeg|jpg|png|gif|webp)$/
 const ALLOWED_IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp']
@@ -20,8 +22,6 @@ const MAGIC_NUMBERS: Record<string, number[]> = {
   webp: [0x52, 0x49, 0x46, 0x46], // RIFF
 }
 
-// Images are stored as binary data in MySQL (ProductImage.data), not on disk —
-// memoryStorage keeps the upload in a Buffer so it can be written straight to the DB.
 const imageUpload = {
   storage: memoryStorage(),
   fileFilter: (_req: any, file: Express.Multer.File, cb: (error: Error | null, acceptFile: boolean) => void) => {
@@ -35,7 +35,7 @@ const imageUpload = {
     cb(null, true)
   },
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB per file
+    fileSize: 5 * 1024 * 1024,
     files: 1,
   },
 }
@@ -49,30 +49,45 @@ function assertValidImageBuffer(buffer: Buffer) {
 
 @ApiTags('products')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @Permissions('products.view')
   findAll(@Query() paginationDto: PaginationDto) {
     return this.productsService.findAll(paginationDto);
   }
 
-  @Get('categories') findAllCategories() { return this.productsService.findAllCategories() }
-  @Get('brands') findAllBrands() { return this.productsService.findAllBrands() }
-  @Get('barcode/:barcode') findByBarcode(@Param('barcode') barcode: string) { return this.productsService.findByBarcode(barcode) }
-  @Get(':id') findOne(@Param('id') id: string) { return this.productsService.findOne(id) }
+  @Get('categories')
+  @Permissions('products.view')
+  findAllCategories() { return this.productsService.findAllCategories() }
+
+  @Get('brands')
+  @Permissions('products.view')
+  findAllBrands() { return this.productsService.findAllBrands() }
+
+  @Get('barcode/:barcode')
+  @Permissions('products.view')
+  findByBarcode(@Param('barcode') barcode: string) { return this.productsService.findByBarcode(barcode) }
+
+  @Get(':id')
+  @Permissions('products.view')
+  findOne(@Param('id') id: string) { return this.productsService.findOne(id) }
 
   @Post()
+  @Permissions('products.create')
   create(@Body() dto: CreateProductDto) { return this.productsService.create(dto) }
 
   @Post('bulk-purchase')
+  @Permissions('products.create')
   bulkPurchaseProducts(@Body() dto: BulkProductPurchaseDto) {
     return this.productsService.bulkPurchaseProducts(dto);
   }
 
   @Post(':id/image')
+  @Permissions('products.edit')
   @UseInterceptors(FileInterceptor('file', imageUpload))
   async uploadProductImage(@Param('id') id: string, @UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
@@ -82,6 +97,7 @@ export class ProductsController {
   }
 
   @Get(':id/image')
+  @Permissions('products.view')
   async getProductImage(@Param('id') id: string, @Res() res: Response) {
     const image = await this.productsService.getImage(id);
     if (!image) throw new NotFoundException('No image for this product');
@@ -91,16 +107,32 @@ export class ProductsController {
   }
 
   @Delete(':id/image')
+  @Permissions('products.edit')
   removeProductImage(@Param('id') id: string) {
     return this.productsService.removeImage(id);
   }
 
-  @Post('categories') createCategory(@Body() dto: CreateCategoryDto) { return this.productsService.createCategory(dto) }
-  @Post('brands') createBrand(@Body() dto: CreateBrandDto) { return this.productsService.createBrand(dto) }
+  @Post('categories')
+  @Permissions('products.create')
+  createCategory(@Body() dto: CreateCategoryDto) { return this.productsService.createCategory(dto) }
 
-  @Patch(':id') update(@Param('id') id: string, @Body() dto: Partial<CreateProductDto>) { return this.productsService.update(id, dto) }
+  @Post('brands')
+  @Permissions('products.create')
+  createBrand(@Body() dto: CreateBrandDto) { return this.productsService.createBrand(dto) }
 
-  @Delete('categories/:id') deleteCategory(@Param('id') id: string) { return this.productsService.deleteCategory(id) }
-  @Delete('brands/:id') deleteBrand(@Param('id') id: string) { return this.productsService.deleteBrand(id) }
-  @Delete(':id') remove(@Param('id') id: string) { return this.productsService.remove(id) }
+  @Patch(':id')
+  @Permissions('products.edit')
+  update(@Param('id') id: string, @Body() dto: Partial<CreateProductDto>) { return this.productsService.update(id, dto) }
+
+  @Delete('categories/:id')
+  @Permissions('products.edit')
+  deleteCategory(@Param('id') id: string) { return this.productsService.deleteCategory(id) }
+
+  @Delete('brands/:id')
+  @Permissions('products.edit')
+  deleteBrand(@Param('id') id: string) { return this.productsService.deleteBrand(id) }
+
+  @Delete(':id')
+  @Permissions('products.edit')
+  remove(@Param('id') id: string) { return this.productsService.remove(id) }
 }

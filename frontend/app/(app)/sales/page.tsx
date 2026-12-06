@@ -4,13 +4,14 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
-import { Search, Eye, RotateCcw, Receipt, Printer, ChevronLeft, ChevronRight, Trash2, RefreshCw, FileDown } from 'lucide-react'
+import { X, Search, Eye, RotateCcw, Receipt, Printer, ChevronLeft, ChevronRight, Trash2, RefreshCw, FileDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogStickyActions } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -22,8 +23,13 @@ import { ExportDialog } from '@/components/export/export-dialog'
 import type { ExportConfig } from '@/components/export/export-dialog'
 import { generatePDF, printReport } from '@/lib/pdf-generator'
 
-interface SaleItem { id: string; quantity: number; sellingPrice: number; discount: number; total: number; product: { name: string; sku: string }; imeiDevice?: { imei: string } | null }
+interface SaleItem { id: string; quantity: number; sellingPrice: number; discount: number; total: number; refundId?: string | null; product: { name: string; sku: string }; imeiDevice?: { imei: string } | null }
+interface SaleRefund {
+  id: string; amount: number; isFull: boolean; createdAt: string; cancelledAt?: string | null
+  items: { id: string; quantity: number; product: { name: string } }[]
+}
 interface Sale {
+  refunds?: SaleRefund[]
   id: string; invoiceNumber: string; total: number; subtotal: number; discount: number; tax: number
   amountPaid: number; amountDue: number; paymentStatus: string
   status: string; paymentMethod: string; createdAt: string
@@ -54,7 +60,10 @@ export default function SalesPage() {
   const [filterCustomer, setFilterCustomer] = useState<string>('ALL')
   const [filterMethod, setFilterMethod] = useState<string>('ALL')
   const [filterCashier, setFilterCashier] = useState<string>('ALL')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [viewing, setViewing] = useState<Sale | null>(null)
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([])
   const [receiptSale, setReceiptSale] = useState<ReceiptSale | null>(null)
   const [showDeleted, setShowDeleted] = useState(false)
   const [restoreConfirm, setRestoreConfirm] = useState<string | null>(null)
@@ -69,12 +78,15 @@ export default function SalesPage() {
   }
 
   const { data: salesData, isLoading } = useQuery<any>({
-    queryKey: ['sales-all', page, limit, search, paymentStatus, status, filterCustomer, filterMethod, filterCashier],
+    queryKey: ['sales-all', page, limit, search, paymentStatus, status, filterCustomer, filterMethod, filterCashier, dateFrom, dateTo],
     queryFn: async () => {
       const params = new URLSearchParams({
         page: page.toString(),
         limit: limit.toString(),
-        ...(search && { search }),
+        ...(search.trim() && { search: search.trim() }),
+        // Local day boundaries, so "today" means the shop's today.
+        ...(dateFrom && { dateFrom: new Date(`${dateFrom}T00:00:00`).toISOString() }),
+        ...(dateTo && { dateTo: new Date(`${dateTo}T23:59:59.999`).toISOString() }),
         ...(paymentStatus !== 'ALL' && { paymentStatus }),
         ...(status !== 'ALL' && { status }),
         ...(filterCustomer !== 'ALL' && { customerId: filterCustomer }),
@@ -112,10 +124,34 @@ export default function SalesPage() {
     }
   }, [searchParams, sales, viewing, router])
 
+  // Keeps the detail dialog open on the updated sale so the refund history is visible.
   const refundMutation = useMutation({
-    mutationFn: (id: string) => api.patch(`/sales/${id}/refund`),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['sales-all'] }); toast.success(t('toast.refundSuccess')); setViewing(null) },
+    mutationFn: ({ id, itemIds }: { id: string; itemIds: string[] }) =>
+      api.patch(`/sales/${id}/refund`, itemIds.length > 0 ? { itemIds } : {}),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['sales-all'] })
+      toast.success(t('toast.refundSuccess'))
+      setSelectedItemIds([])
+      setViewing(res.data)
+    },
     onError: (e: any) => toast.error(e.response?.data?.message ?? t('toast.refundFailed')),
+  })
+
+  const canRefund = viewing?.status === 'COMPLETED' || viewing?.status === 'PARTIALLY_REFUNDED'
+  const refundableItems = viewing?.items.filter((i) => !i.refundId) ?? []
+  const toggleItem = (id: string) =>
+    setSelectedItemIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+
+  const cancelRefundMutation = useMutation({
+    mutationFn: ({ saleId, refundId }: { saleId: string; refundId: string }) =>
+      api.patch(`/sales/${saleId}/refunds/${refundId}/cancel`),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['sales-all'] })
+      toast.success(t('toast.refundCancelled'))
+      setSelectedItemIds([])
+      setViewing(res.data)
+    },
+    onError: (e: any) => toast.error(e.response?.data?.message ?? t('toast.refundCancelFailed')),
   })
 
   const { data: deletedSalesData, isLoading: isLoadingDeleted } = useQuery<any>({
@@ -175,7 +211,16 @@ export default function SalesPage() {
     status: t(`statuses.${sale.status}` as any),
   }))
 
+  const hasFilters = !!search || !!dateFrom || !!dateTo || [paymentStatus, status, filterCustomer, filterMethod, filterCashier].some(v => v !== 'ALL')
+  const clearFilters = () => {
+    setSearch(''); setDateFrom(''); setDateTo('')
+    setPaymentStatus('ALL'); setStatus('ALL'); setFilterCustomer('ALL'); setFilterMethod('ALL'); setFilterCashier('ALL')
+    setPage(1)
+  }
+
   const activeFilters: Record<string, string> = {}
+  if (dateFrom) activeFilters[t('filters.from')] = dateFrom
+  if (dateTo) activeFilters[t('filters.to')] = dateTo
   if (paymentStatus !== 'ALL') activeFilters[t('filters.paymentStatus')] = t(`paymentStatuses.${paymentStatus}` as any)
   if (status !== 'ALL') activeFilters[t('filters.status')] = t(`statuses.${status}` as any)
 
@@ -210,12 +255,19 @@ export default function SalesPage() {
   }
 
   return (
-    <div className="flex flex-col flex-1">
+    <div className="flex flex-col flex-1 min-w-0">
       <Header title={t('title')} />
-      <div className="flex-1 p-3 md:p-6 space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="flex-1 min-w-0 p-3 md:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
           <h1 className="text-2xl font-semibold">{showDeleted ? t('deletedSales') : t('title')}</h1>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Wraps on phones instead of pushing the page wider than the screen */}
+            {!showDeleted && (
+              <Button variant="outline" onClick={() => router.push('/sales/refunds')}>
+                <RotateCcw className="h-4 w-4 mr-2" />
+                {t('refundsPage.title')}
+              </Button>
+            )}
             {!showDeleted && (
               <Button variant="outline" onClick={() => setExportOpen(true)}>
                 <FileDown className="h-4 w-4 mr-2" />
@@ -244,14 +296,29 @@ export default function SalesPage() {
         {!showDeleted && (
         <>
         <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="relative max-w-xs w-full">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={t('searchPlaceholder')}
-              className="pl-9"
-              value={search}
-              onChange={e => { setSearch(e.target.value); setPage(1); }}
-            />
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative w-full sm:w-80">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder={t('searchPlaceholder')}
+                className="pl-9"
+                value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1); }}
+              />
+            </div>
+            <div className="flex items-center gap-1.5 w-full sm:w-auto">
+              <Input type="date" className="min-w-0 flex-1 sm:w-[150px] sm:flex-none" aria-label={t('filters.from')} value={dateFrom} max={dateTo || undefined}
+                onChange={e => { setDateFrom(e.target.value); setPage(1); }} />
+              <span className="text-muted-foreground text-sm">–</span>
+              <Input type="date" className="min-w-0 flex-1 sm:w-[150px] sm:flex-none" aria-label={t('filters.to')} value={dateTo} min={dateFrom || undefined}
+                onChange={e => { setDateTo(e.target.value); setPage(1); }} />
+            </div>
+            {hasFilters && (
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                <X className="h-4 w-4 mr-1" />
+                {t('filters.clear')}
+              </Button>
+            )}
           </div>
           <div className="text-sm text-muted-foreground">{t('records', { count: meta.total })}</div>
         </div>
@@ -475,7 +542,7 @@ export default function SalesPage() {
         )}
       </div>
 
-      <Dialog open={!!viewing} onOpenChange={open => !open && setViewing(null)}>
+      <Dialog open={!!viewing} onOpenChange={open => { if (!open) { setViewing(null); setSelectedItemIds([]) } }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-mono">{viewing?.invoiceNumber}</DialogTitle>
@@ -495,6 +562,7 @@ export default function SalesPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      {canRefund && refundableItems.length > 1 && <TableHead className="w-8" />}
                       <TableHead>{t('detail.product')}</TableHead>
                       {viewing.items.some(item => item.imeiDevice?.imei) && (
                         <TableHead>IMEI</TableHead>
@@ -506,8 +574,18 @@ export default function SalesPage() {
                   </TableHeader>
                   <TableBody>
                     {viewing.items.map(item => (
-                      <TableRow key={item.id}>
-                        <TableCell className="text-sm">{item.product.name}</TableCell>
+                      <TableRow key={item.id} className={item.refundId ? 'opacity-60' : undefined}>
+                        {canRefund && refundableItems.length > 1 && (
+                          <TableCell>
+                            {!item.refundId && (
+                              <Checkbox checked={selectedItemIds.includes(item.id)} onCheckedChange={() => toggleItem(item.id)} />
+                            )}
+                          </TableCell>
+                        )}
+                        <TableCell className="text-sm">
+                          <span className={item.refundId ? 'line-through' : undefined}>{item.product.name}</span>
+                          {item.refundId && <Badge variant="destructive" className="ml-2">{t('detail.refunded')}</Badge>}
+                        </TableCell>
                         {viewing.items.some(i => i.imeiDevice?.imei) && (
                           <TableCell className="text-xs text-muted-foreground">
                             {item.imeiDevice?.imei || '-'}
@@ -533,15 +611,58 @@ export default function SalesPage() {
                 )}
               </div>
 
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1" onClick={() => setReceiptSale(viewing)}>
+              {viewing.refunds && viewing.refunds.length > 0 && (
+                <div className="space-y-2 border-t pt-3">
+                  <div className="text-sm font-medium">{t('refundHistory.title')}</div>
+                  {viewing.refunds.map(r => (
+                    <div key={r.id} className={`rounded-lg border p-2.5 text-sm space-y-1 ${r.cancelledAt ? 'opacity-60' : ''}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground text-xs">{formatDateTime(r.createdAt)}</span>
+                        <span className="flex items-center gap-2">
+                          {r.cancelledAt && <Badge variant="secondary">{t('refundHistory.cancelled')}</Badge>}
+                          <span className={`font-medium ${r.cancelledAt ? 'line-through' : ''}`}>{formatCurrency(Number(r.amount))}</span>
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {r.items.map(i => `${i.product.name} × ${i.quantity}`).join(', ')}
+                      </div>
+                      {!r.cancelledAt && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={cancelRefundMutation.isPending}
+                          onClick={() => cancelRefundMutation.mutate({ saleId: viewing.id, refundId: r.id })}
+                        >
+                          {cancelRefundMutation.isPending ? t('detail.processing') : t('refundHistory.cancelRefund')}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <DialogStickyActions>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setReceiptSale({ ...viewing, items: viewing.items.filter(i => !i.refundId) } as any)}
+                >
                   <Printer className="h-4 w-4 mr-2" />
                   {t('detail.receipt')}
                 </Button>
-                {viewing.status === 'COMPLETED' && (
-                  <Button variant="destructive" className="flex-1" disabled={refundMutation.isPending} onClick={() => refundMutation.mutate(viewing.id)}>
+                {canRefund && refundableItems.length > 0 && (
+                  <Button
+                    variant="destructive"
+                    className="flex-1"
+                    disabled={refundMutation.isPending}
+                    onClick={() => refundMutation.mutate({ id: viewing.id, itemIds: selectedItemIds.filter(id => refundableItems.some(i => i.id === id)) })}
+                  >
                     <RotateCcw className="h-4 w-4 mr-2" />
-                    {refundMutation.isPending ? t('detail.processing') : t('detail.refund')}
+                    {refundMutation.isPending
+                      ? t('detail.processing')
+                      : selectedItemIds.length > 0 && selectedItemIds.length < refundableItems.length
+                        ? t('detail.refundSelected', { count: selectedItemIds.length })
+                        : refundableItems.length < viewing.items.length ? t('detail.refundRemaining') : t('detail.refund')}
                   </Button>
                 )}
                 <Button
@@ -553,7 +674,7 @@ export default function SalesPage() {
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
-              </div>
+              </DialogStickyActions>
             </div>
           )}
         </DialogContent>

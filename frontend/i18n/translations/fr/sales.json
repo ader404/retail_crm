@@ -4,7 +4,7 @@
   "backToSales": "Retour aux ventes",
   "viewDeleted": "Voir les supprimées",
   "exportPDF": "Exporter PDF",
-  "searchPlaceholder": "Rechercher une facture ou un client...",
+  "searchPlaceholder": "Rechercher facture, client, produit, SKU, IMEI...",
   "records": "{count} enregistrements",
   "noSalesYet": "Aucune vente pour le moment",
   "noDeletedSales": "Aucune vente supprimée",
@@ -14,7 +14,10 @@
   "walkIn": "Client de passage",
   "filters": {
     "paymentStatus": "Statut de paiement",
-    "status": "Statut"
+    "status": "Statut",
+    "from": "Du",
+    "to": "Au",
+    "clear": "Effacer les filtres"
   },
   "paymentStatuses": {
     "PAID": "Payé",
@@ -74,7 +77,25 @@
     "refund": "Rembourser",
     "imei": "IMEI",
     "imeis": "IMEIs",
-    "processing": "Traitement..."
+    "processing": "Traitement...",
+    "refunded": "Remboursé",
+    "refundSelected": "Rembourser la sélection ({count})",
+    "refundRemaining": "Rembourser le reste"
+  },
+  "refundsPage": {
+    "title": "Articles remboursés",
+    "all": "Tous les remboursements",
+    "active": "Actifs",
+    "items": "Articles",
+    "amount": "Montant",
+    "full": "Remboursement total",
+    "partial": "Remboursement partiel",
+    "empty": "Aucun remboursement"
+  },
+  "refundHistory": {
+    "title": "Historique des remboursements",
+    "cancelled": "Annulé",
+    "cancelRefund": "Annuler le remboursement"
   },
   "restoreConfirm": {
     "title": "Restaurer la vente ?",
@@ -90,6 +111,8 @@
     "deleteSuccess": "Vente supprimée avec succès",
     "deleteFailed": "Échec de la suppression de la vente",
     "restoreSuccess": "Vente restaurée avec succès",
-    "restoreFailed": "Échec de la restauration de la vente"
+    "restoreFailed": "Échec de la restauration de la vente",
+    "refundCancelled": "Remboursement annulé",
+    "refundCancelFailed": "Échec de l'annulation du remboursement"
   }
 }

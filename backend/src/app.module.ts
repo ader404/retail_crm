@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { PrismaModule } from './prisma/prisma.module';
@@ -21,10 +22,12 @@ import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.
 import { ChequesModule } from './modules/cheques/cheques.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { ImeiModule } from './modules/imei/imei.module';
+import { LicenseModule } from './modules/license/license.module';
 import { ApiPageAccessGuard } from './common/guards/api-page-access.guard';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot([{
       ttl: 60000, // 60 seconds
       limit: 100, // 100 requests per 60 seconds per IP
@@ -49,6 +52,7 @@ import { ApiPageAccessGuard } from './common/guards/api-page-access.guard';
     ChequesModule,
     SetupModule,
     ImeiModule,
+    LicenseModule,
   ],
   providers: [
     {

@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { useRouter, usePathname } from 'next/navigation';
 import { getApiUrl } from '@/lib/runtime-config';
 import { getFirstAllowedRoute } from '@/lib/route-utils';
+import api from '@/lib/api';
 
 interface User {
   id: string;
@@ -32,7 +33,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const PUBLIC_ROUTES = ['/login', '/change-password', '/no-access'];
+const PUBLIC_ROUTES = ['/login', '/change-password', '/no-access', '/forbidden'];
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -52,7 +53,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (error) {
         console.error('Failed to load user:', error);
-        localStorage.clear();
+        // Only purge authentication data — held POS sales, locale and privacy
+        // preferences live in the same storage and must survive.
+        localStorage.removeItem('user');
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+        localStorage.removeItem('session_token');
       } finally {
         setLoading(false);
       }
@@ -77,29 +83,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string, rememberMe: boolean = false): Promise<boolean> => {
     try {
-      const response = await fetch(`${getApiUrl()}/auth/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ email, password, rememberMe }),
-      });
+      const response = await api.post('/auth/login', { email, password, rememberMe });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Login failed');
-      }
+      const data = response.data;
 
       localStorage.setItem('access_token', data.access_token);
+      localStorage.setItem('refresh_token', data.refresh_token);
       localStorage.setItem('session_token', data.session_token);
       localStorage.setItem('user', JSON.stringify(data.user));
 
       setUser(data.user);
 
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Login error:', error);
       return false;
     }
@@ -111,20 +107,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const sessionToken = localStorage.getItem('session_token');
 
       if (token && sessionToken) {
-        await fetch(`${getApiUrl()}/auth/logout`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          credentials: 'include',
-          body: JSON.stringify({ sessionToken }),
-        });
+        await api.post('/auth/logout', { sessionToken });
       }
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      localStorage.clear();
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      localStorage.removeItem('session_token');
+      localStorage.removeItem('user');
       setUser(null);
       router.push('/login');
     }
@@ -173,13 +164,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const hasPageAccess = (module: string): boolean => {
+  const hasPageAccess = useCallback((module: string): boolean => {
     if (!user) return false;
     if (user.role === 'SUPER_ADMIN') return true;
+    // Legacy accounts that never had page access configured (null) keep full
+    // access. An explicitly cleared list ("Clear all") means no access — it
+    // must NOT fall through to allow-everything.
+    if (!user.pageAccess) return true;
     const pageAccess = getPageAccess();
-    if (pageAccess.length === 0) return true;
     return pageAccess.includes(module);
-  };
+  }, [user]);
 
   const resolveFirstAllowedRoute = useCallback((): string => {
     return getFirstAllowedRoute(hasPageAccess);

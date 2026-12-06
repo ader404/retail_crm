@@ -1,0 +1,47 @@
+# Render Blueprint: backend + frontend, both on the free plan.
+# Database: Neon (PostgreSQL). Use Neon's DIRECT connection string (not the
+# "pooled" one) for DATABASE_URL, with ?sslmode=require at the end.
+#
+# Service names must be unique on Render. If "retail-crm-api" is taken, rename
+# it here and use the same name in the frontend's NEXT_PUBLIC_API_URL below.
+services:
+  - type: web
+    name: retail-crm-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev --workspace=backend && npm run build:cloud --workspace=backend
+    startCommand: npm run start:cloud --workspace=backend
+    healthCheckPath: /api/setup/status
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: NODE_ENV
+        value: production
+      - key: HOSTED_DEPLOYMENT      # skips the desktop license check (hosted server only)
+        value: "true"
+      - key: HOST                   # listen on all interfaces so Render can reach it
+        value: 0.0.0.0
+      - key: TRUST_PROXY            # real client IPs for the rate limiter
+        value: "1"
+      - key: ENABLE_SWAGGER         # hide the API docs page on the public server
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL           # Neon direct connection string
+        sync: false
+      - key: FRONTEND_ORIGIN        # e.g. https://retail-crm-web.onrender.com (no trailing slash)
+        sync: false
+      - key: BOOTSTRAP_TOKEN        # secret needed to create the first admin
+        generateValue: true
+
+  - type: web
+    name: retail-crm-web
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev --workspace=frontend && npm run build --workspace=frontend
+    startCommand: npm run start --workspace=frontend
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: NEXT_PUBLIC_API_URL    # e.g. https://retail-crm-api.onrender.com/api (baked in at build time)
+        sync: false

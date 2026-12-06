@@ -12,11 +12,45 @@ const net = require('net')
 const http = require('http')
 const { dialog } = require('electron')
 
+// Load environment variables from .env file (for Keygen credentials, etc.)
+const envPaths = [
+  path.join(__dirname, '.env'),
+  path.join(process.resourcesPath, '.env'),
+  path.join(app.getAppPath(), '.env'),
+];
+
+let envLoaded = false;
+for (const envPath of envPaths) {
+  if (fs.existsSync(envPath)) {
+    require('dotenv').config({ path: envPath });
+    envLoaded = true;
+    break;
+  }
+}
+if (!envLoaded) {
+  console.warn('No .env file found at:', envPaths);
+}
+
 // AppImage cannot guarantee a setuid chrome-sandbox binary, and some Linux
 // hosts disable unprivileged user namespaces entirely. Apply this before
 // Electron creates its zygote; renderer context isolation remains enabled.
 if (process.platform === 'linux' && app.isPackaged) {
   app.commandLine.appendSwitch('no-sandbox')
+}
+
+// Enforce a single instance: two launches share userData (config.enc,
+// license.json), race for the same ports, and would run concurrent database
+// migrations against the same server.
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.focus()
+    }
+  })
 }
 
 let mainWindow = null
@@ -26,6 +60,162 @@ let configPath = null
 let startingUp = false
 let backendPort = 3001
 let frontendPort = 3000
+let deviceFingerprint = null
+
+function getDeviceFingerprint() {
+  if (deviceFingerprint) return deviceFingerprint
+  try {
+    const machineId = require('node-machine-id')
+    deviceFingerprint = machineId.machineIdSync({ original: true })
+  } catch (err) {
+    // Fallback: generate from OS info
+    const os = require('os')
+    const hostname = os.hostname()
+    const platform = os.platform()
+    const cpus = os.cpus().map(c => c.model).join(',')
+    deviceFingerprint = crypto.createHash('sha256').update(`${hostname}:${platform}:${cpus}`).digest('hex').slice(0, 32)
+  }
+  return deviceFingerprint
+}
+
+function getLicenseFilePath() {
+  return path.join(app.getPath('userData'), 'license.json')
+}
+
+function base64UrlDecode(value) {
+  const normalized = String(value).replace(/-/g, '+').replace(/_/g, '/')
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
+  return Buffer.from(padded, 'base64')
+}
+
+// fetch() has no default timeout; a slow license server must never block
+// startup, so all Keygen requests are bounded.
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// Keygen cryptographic license keys have the form
+//   key/<base64url(payload)>.<base64url(signature)>
+// where the payload is JSON that contains the license id. Plain license keys
+// (e.g. "6DFB15-6597FC-...") are used verbatim.
+function parseLicenseKey(input) {
+  const raw = String(input || '').trim()
+  const body = raw.startsWith('key/') ? raw.slice(4) : raw
+  const parts = body.split('.')
+  if (parts.length === 2) {
+    try {
+      const payload = JSON.parse(base64UrlDecode(parts[0]).toString('utf8'))
+      const licenseId = payload && payload.license && payload.license.id
+      if (licenseId) {
+        return { raw, isCryptographic: true, licenseId, payload, signature: parts[1] }
+      }
+    } catch {
+      // Not a cryptographic key; fall through to plain-key handling.
+    }
+  }
+  return { raw, isCryptographic: false, key: body }
+}
+
+// Resolve an entered license key to a Keygen license resource.
+//
+// Cryptographic keys embed the license id in a JSON payload, but `ED25519_SIGN`
+// keys embed the plain license key instead. The account's `?key=` filter
+// matches the exact `key` attribute for any format, so it is used as a
+// universal fallback (the `validate-key` action is unavailable to API tokens
+// that lack the `license.validate` permission).
+async function resolveKeygenLicense(baseUrl, accountId, headers, input) {
+  const parsed = parseLicenseKey(input)
+
+  // Cryptographic keys embed the license id in their payload.
+  if (parsed.licenseId) {
+    const response = await fetchWithTimeout(`${baseUrl}/v1/accounts/${accountId}/licenses/${parsed.licenseId}`, { headers })
+    if (response.ok) {
+      return { ok: true, resource: (await response.json()).data }
+    }
+    if (response.status !== 404) {
+      return { ok: false, error: `License server error: ${response.status}` }
+    }
+  }
+
+  // A bare UUID is a Keygen license id rather than a key.
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed.raw)) {
+    const response = await fetchWithTimeout(`${baseUrl}/v1/accounts/${accountId}/licenses/${parsed.raw}`, { headers })
+    if (response.ok) {
+      return { ok: true, resource: (await response.json()).data }
+    }
+    if (response.status !== 404) {
+      return { ok: false, error: `License server error: ${response.status}` }
+    }
+  }
+
+  // Otherwise match the exact key attribute (works for any key format). Never
+  // fall back to the first license in the list — with many licenses that could
+  // activate the wrong one.
+  const response = await fetchWithTimeout(
+    `${baseUrl}/v1/accounts/${accountId}/licenses?limit=100&key=${encodeURIComponent(parsed.raw)}`,
+    { headers },
+  )
+  if (!response.ok) {
+    return { ok: false, error: `License server error: ${response.status}` }
+  }
+  const data = await response.json()
+  const list = Array.isArray(data.data) ? data.data : []
+  const resource = list.find(l => l.attributes && l.attributes.key === parsed.raw)
+  if (!resource) {
+    return { ok: false, error: 'License key not found' }
+  }
+  return { ok: true, resource }
+}
+
+// Returns false only when the stored activation is definitively invalid (the
+// license was deleted, revoked, suspended or expired). Transient errors return
+// true so the backend can apply its offline grace period.
+async function storedLicenseIsValid() {
+  try {
+    const licensePath = getLicenseFilePath()
+    if (!fs.existsSync(licensePath)) return false
+    const data = JSON.parse(fs.readFileSync(licensePath, 'utf8'))
+    if (!data || !data.licenseKey) return false
+    if (data.expiresAt && Date.now() > data.expiresAt) return false
+
+    // Fast path: a recently validated activation is trusted locally so normal
+    // launches do not wait on the license server (it revalidates periodically).
+    const REVALIDATE_MS = 24 * 60 * 60 * 1000
+    if (data.validatedAt && Date.now() - data.validatedAt < REVALIDATE_MS) {
+      return true
+    }
+
+    const baseUrl = process.env.KEYGEN_API_URL || 'https://api.keygen.sh'
+    const accountId = process.env.KEYGEN_ACCOUNT_ID
+    const apiToken = process.env.KEYGEN_API_TOKEN
+    if (!accountId || !apiToken) return true
+
+    const resolved = await resolveKeygenLicense(
+      baseUrl,
+      accountId,
+      { Accept: 'application/vnd.api+json', Authorization: `Bearer ${apiToken}` },
+      data.licenseKey,
+    )
+    if (!resolved.ok) {
+      return resolved.error !== 'License key not found'
+    }
+
+    const attrs = resolved.resource.attributes || {}
+    const status = String(attrs.status || '').toUpperCase()
+    if (['EXPIRED', 'SUSPENDED', 'REVOKED', 'BANNED'].includes(status)) return false
+    if (attrs.suspended) return false
+    if (attrs.expiry && Date.now() > new Date(attrs.expiry).getTime()) return false
+    return true
+  } catch {
+    return true
+  }
+}
 
 function databaseUrl(db) {
   const username = encodeURIComponent(db.username)
@@ -128,7 +318,7 @@ async function findAvailablePort(preferredPort) {
   throw new Error(`No available local port found from ${preferredPort} to ${preferredPort + 19}`)
 }
 
-function waitForTcp(port, label, timeoutMs = 30000) {
+function waitForTcp(port, label, timeoutMs = 90000) {
   const started = Date.now()
 
   return new Promise((resolve, reject) => {
@@ -152,7 +342,7 @@ function waitForTcp(port, label, timeoutMs = 30000) {
   })
 }
 
-function waitForHttp(url, label, timeoutMs = 45000) {
+function waitForHttp(url, label, timeoutMs = 90000) {
   const started = Date.now()
 
   return new Promise((resolve, reject) => {
@@ -203,7 +393,11 @@ function configExists() {
   return fs.existsSync(getConfigPath())
 }
 
-function createSetupWindow() {
+function licenseFileExists() {
+  return fs.existsSync(getLicenseFilePath())
+}
+
+function createSetupWindow({ licenseOnly = false } = {}) {
   mainWindow = new BrowserWindow({
     width: 1000,
     height: 660,
@@ -221,7 +415,8 @@ function createSetupWindow() {
     log(`Setup window failed to load ${url}: ${code} ${desc}`)
     dialog.showErrorBox('Retail CRM setup failed to load', `${code} ${desc}\n\nLog file:\n${getLogPath()}`)
   })
-  mainWindow.loadFile(path.join(__dirname, 'setup.html'))
+  const loadOptions = licenseOnly ? { query: { mode: 'license' } } : undefined
+  mainWindow.loadFile(path.join(__dirname, 'setup.html'), loadOptions)
 }
 
 function createMainWindow() {
@@ -249,9 +444,9 @@ function createMainWindow() {
   mainWindow.loadURL(`http://127.0.0.1:${frontendPort}/?apiUrl=${apiUrl}`)
 }
 
-async function startBackend(db, jwt, onEarlyExit) {
+async function startBackend(db, jwt, onEarlyExit, backendPortToUse) {
   const dbUrl = databaseUrl(db)
-  backendPort = await findAvailablePort(Number(db.backendPort) || 3001)
+  backendPort = backendPortToUse || await findAvailablePort(Number(db.backendPort) || 3001)
 
   // Determine backend path based on whether we're packaged or in development
   const backendPath = app.isPackaged
@@ -259,16 +454,28 @@ async function startBackend(db, jwt, onEarlyExit) {
     : path.join(__dirname, '../backend')
 
   const command = app.isPackaged ? process.execPath : 'npm'
+  // The packaged backend is assembled with its compiled output flattened at the
+  // root (see scripts/prepare-resources.js), so main.js lives at <backend>/src/main.js.
   const args = app.isPackaged
     ? embeddedNodeArgs(path.join(backendPath, 'src', 'main.js'))
     : ['run', 'start:dev']
 
+  const isWindows = process.platform === 'win32'
   backendProcess = spawn(command, args, {
     cwd: backendPath,
-    shell: false,
+    shell: isWindows && !app.isPackaged,  // npm.cmd needs shell on Windows
     env: bundledNodeEnv({
       DATABASE_URL: dbUrl,
       JWT_SECRET: jwt,
+      // The install directory is read-only in a packaged app, so uploaded files
+      // (e.g. product images) must be written to the per-user data directory.
+      UPLOADS_DIR: path.join(app.getPath('userData'), 'uploads'),
+      LICENSE_PUBLIC_KEY: process.env.LICENSE_PUBLIC_KEY,
+      LICENSE_FILE_PATH: getLicenseFilePath(),
+      DEVICE_FINGERPRINT: getDeviceFingerprint(),
+      KEYGEN_ACCOUNT_ID: process.env.KEYGEN_ACCOUNT_ID,
+      KEYGEN_API_TOKEN: process.env.KEYGEN_API_TOKEN,
+      KEYGEN_API_URL: process.env.KEYGEN_API_URL || 'https://api.keygen.sh',
       NODE_ENV: app.isPackaged ? 'production' : process.env.NODE_ENV || 'development',
       PORT: String(backendPort),
       HOST: '127.0.0.1',
@@ -278,12 +485,12 @@ async function startBackend(db, jwt, onEarlyExit) {
   })
 
   pipeProcessLogs('Backend', backendProcess)
-  if (onEarlyExit) watchEarlyExit('Backend', backendProcess, onEarlyExit, 30000)
+  if (onEarlyExit) watchEarlyExit('Backend', backendProcess, onEarlyExit, 90000)
   return backendPort
 }
 
-async function startFrontend(onEarlyExit) {
-  frontendPort = await findAvailablePort(Number(process.env.FRONTEND_PORT) || 3000)
+async function startFrontend(onEarlyExit, frontendPortToUse) {
+  frontendPort = frontendPortToUse || await findAvailablePort(Number(process.env.FRONTEND_PORT) || 3000)
 
   // Determine frontend path based on whether we're packaged or in development
   const frontendPath = app.isPackaged
@@ -295,9 +502,10 @@ async function startFrontend(onEarlyExit) {
     ? embeddedNodeArgs(path.join(frontendPath, 'server.js'))
     : ['run', 'dev']
 
+  const isWindows = process.platform === 'win32'
   frontendProcess = spawn(command, args, {
     cwd: frontendPath,
-    shell: false,
+    shell: isWindows && !app.isPackaged,  // npm.cmd needs shell on Windows
     env: bundledNodeEnv({
       NEXT_PUBLIC_API_URL: `http://127.0.0.1:${backendPort}/api`,
       PORT: String(frontendPort),
@@ -306,8 +514,63 @@ async function startFrontend(onEarlyExit) {
   })
 
   pipeProcessLogs('Frontend', frontendProcess)
-  if (onEarlyExit) watchEarlyExit('Frontend', frontendProcess, onEarlyExit, 45000)
+  if (onEarlyExit) watchEarlyExit('Frontend', frontendProcess, onEarlyExit, 90000)
   return frontendPort
+}
+
+// Applies pending Prisma migrations. Shared by the setup wizard and by normal
+// startup, so an updated app always brings the database schema up to date
+// before the backend serves traffic.
+async function runMigrations(db) {
+  const dbUrl = databaseUrl(db)
+
+  const backendPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'backend')
+    : path.join(__dirname, '../backend')
+
+  return new Promise((resolve, reject) => {
+    let output = ''
+    let errorOutput = ''
+
+    const command = app.isPackaged ? process.execPath : 'npx'
+    // Resolve the Prisma CLI entry point directly: the node_modules/.bin shim
+    // is a shell script that cannot be executed by Electron running as Node.
+    const args = app.isPackaged
+      ? embeddedNodeArgs(path.join(backendPath, 'node_modules', 'prisma', 'build', 'index.js')).concat(['migrate', 'deploy'])
+      : ['prisma', 'migrate', 'deploy']
+    const isWindows = process.platform === 'win32'
+    const proc = spawn(command, args, {
+      cwd: backendPath,
+      shell: isWindows && !app.isPackaged,  // npx.cmd needs shell on Windows
+      env: bundledNodeEnv({ DATABASE_URL: dbUrl })
+    })
+
+    proc.stdout.on('data', (data) => {
+      output += data.toString()
+      log(`Migration: ${data.toString().trimEnd()}`)
+    })
+
+    proc.stderr.on('data', (data) => {
+      errorOutput += data.toString()
+      log(`Migration Error: ${data.toString().trimEnd()}`)
+    })
+
+    proc.on('close', code => {
+      if (code === 0) {
+        resolve({ success: true })
+      } else {
+        reject(new Error(`Schema push failed (code ${code}): ${errorOutput || output}`))
+      }
+    })
+
+    const timeoutHandle = setTimeout(() => {
+      proc.kill()
+      reject(new Error('Schema push timeout after 3 minutes'))
+    }, 180000)
+
+    // Clear timeout on normal exit
+    proc.on('close', () => clearTimeout(timeoutHandle))
+  })
 }
 
 async function startApplication(cfg) {
@@ -318,15 +581,33 @@ async function startApplication(cfg) {
       reportStartupFailure = reject
     })
 
+    // Coordinate port selection: pick frontend first, then backend avoiding frontend's port
     frontendPort = await findAvailablePort(Number(cfg.frontendPort) || 3000)
+    // Pick backend port starting from preferred, skipping the frontend port
+    backendPort = await findAvailablePort(Number(cfg.database?.backendPort) || 3001)
+    // If backend port collides with frontend, find next available
+    if (backendPort === frontendPort) {
+      backendPort = await findAvailablePort(frontendPort + 1)
+    }
+
+    // Bring the database schema up to date before serving traffic. When the
+    // schema is already current this returns almost instantly.
+    try {
+      await runMigrations(cfg.database)
+    } catch (err) {
+      // Non-fatal: the backend will surface real errors per-request, and a
+      // transient database hiccup must not block the whole app.
+      log(`Startup migration warning: ${err.message}`)
+    }
+
     await startBackend(cfg.database, cfg.jwtSecret, err => {
       log(`Startup aborted: ${err.message}`)
       reportStartupFailure(err)
-    })
+    }, backendPort)
     await startFrontend(err => {
       log(`Startup aborted: ${err.message}`)
       reportStartupFailure(err)
-    })
+    }, frontendPort)
     await Promise.race([
       (async () => {
         await waitForTcp(backendPort, 'Backend API')
@@ -346,62 +627,90 @@ app.on('ready', async () => {
     {
       label: 'File',
       submenu: [
-        {
-          label: 'Backup Database...',
-          click: async () => {
-            const { dialog } = require('electron')
-            const cfg = loadConfig()
-            if (!cfg) return dialog.showErrorBox('Error', 'No configuration found.')
-            
-            const result = await dialog.showSaveDialog(mainWindow, {
-              title: 'Save Database Backup',
-              defaultPath: `retail_crm_backup_${new Date().toISOString().slice(0, 10)}.sql`,
-              filters: [{ name: 'SQL Files', extensions: ['sql'] }]
-            })
-      
-            if (result.canceled || !result.filePath) return
-      
-            const util = require('util')
-            const exec = util.promisify(require('child_process').exec)
-            const db = cfg.database
-            const dumpCmd = `mysqldump -h ${databaseHost(db.host)} -P ${db.port} -u ${db.username} ${db.password ? `-p"${db.password}"` : ''} ${db.database} > "${result.filePath}"`
-            
-            try {
-              await exec(dumpCmd)
-              dialog.showMessageBox(mainWindow, { type: 'info', title: 'Backup Successful', message: 'Database backed up successfully.' })
-            } catch (err) {
-              dialog.showErrorBox('Backup Failed', err.message)
+{
+            label: 'Backup Database...',
+            click: async () => {
+              const { dialog } = require('electron')
+              const cfg = loadConfig()
+              if (!cfg) return dialog.showErrorBox('Error', 'No configuration found.')
+              
+              const result = await dialog.showSaveDialog(mainWindow, {
+                title: 'Save Database Backup',
+                defaultPath: `retail_crm_backup_${new Date().toISOString().slice(0, 10)}.sql`,
+                filters: [{ name: 'SQL Files', extensions: ['sql'] }]
+              })
+        
+              if (result.canceled || !result.filePath) return
+        
+              const { spawn } = require('child_process')
+              const db = cfg.database
+              const host = databaseHost(db.host)
+              const args = ['-h', host, '-P', String(db.port), '-u', db.username]
+              if (db.password) args.push(`-p${db.password}`)
+              args.push(db.database)
+              
+              try {
+                await new Promise((resolve, reject) => {
+                  const proc = spawn('mysqldump', args, {
+                    stdio: ['ignore', 'pipe', 'pipe'],
+                    env: { ...process.env, MYSQL_PWD: db.password || '' }
+                  })
+                  const output = fs.createWriteStream(result.filePath)
+                  proc.stdout.pipe(output)
+                  proc.on('error', reject)
+                  proc.on('close', code => {
+                    if (code === 0) resolve()
+                    else reject(new Error(`mysqldump exited with code ${code}`))
+                  })
+                })
+                dialog.showMessageBox(mainWindow, { type: 'info', title: 'Backup Successful', message: 'Database backed up successfully.' })
+              } catch (err) {
+                dialog.showErrorBox('Backup Failed', err.message)
+              }
             }
-          }
-        },
-        {
-          label: 'Restore Database...',
-          click: async () => {
-            const { dialog } = require('electron')
-            const cfg = loadConfig()
-            if (!cfg) return dialog.showErrorBox('Error', 'No configuration found.')
-      
-            const result = await dialog.showOpenDialog(mainWindow, {
-              title: 'Select Database Backup to Restore',
-              filters: [{ name: 'SQL Files', extensions: ['sql'] }],
-              properties: ['openFile']
-            })
-      
-            if (result.canceled || !result.filePaths.length) return
-      
-            const util = require('util')
-            const exec = util.promisify(require('child_process').exec)
-            const db = cfg.database
-            const restoreCmd = `mysql -h ${databaseHost(db.host)} -P ${db.port} -u ${db.username} ${db.password ? `-p"${db.password}"` : ''} ${db.database} < "${result.filePaths[0]}"`
-            
-            try {
-              await exec(restoreCmd)
-              dialog.showMessageBox(mainWindow, { type: 'info', title: 'Restore Successful', message: 'Database restored successfully.' })
-            } catch (err) {
-              dialog.showErrorBox('Restore Failed', err.message)
+          },
+{
+            label: 'Restore Database...',
+            click: async () => {
+              const { dialog } = require('electron')
+              const cfg = loadConfig()
+              if (!cfg) return dialog.showErrorBox('Error', 'No configuration found.')
+        
+              const result = await dialog.showOpenDialog(mainWindow, {
+                title: 'Select Database Backup to Restore',
+                filters: [{ name: 'SQL Files', extensions: ['sql'] }],
+                properties: ['openFile']
+              })
+        
+              if (result.canceled || !result.filePaths.length) return
+        
+              const { spawn } = require('child_process')
+              const db = cfg.database
+              const host = databaseHost(db.host)
+              const args = ['-h', host, '-P', String(db.port), '-u', db.username]
+              if (db.password) args.push(`-p${db.password}`)
+              args.push(db.database)
+              
+              try {
+                await new Promise((resolve, reject) => {
+                  const proc = spawn('mysql', args, {
+                    stdio: ['pipe', 'pipe', 'pipe'],
+                    env: { ...process.env, MYSQL_PWD: db.password || '' }
+                  })
+                  const input = fs.createReadStream(result.filePaths[0])
+                  input.pipe(proc.stdin)
+                  proc.on('error', reject)
+                  proc.on('close', code => {
+                    if (code === 0) resolve()
+                    else reject(new Error(`mysql exited with code ${code}`))
+                  })
+                })
+                dialog.showMessageBox(mainWindow, { type: 'info', title: 'Restore Successful', message: 'Database restored successfully.' })
+              } catch (err) {
+                dialog.showErrorBox('Restore Failed', err.message)
+              }
             }
-          }
-        },
+          },
         { type: 'separator' },
         {
           label: 'Exit',
@@ -545,6 +854,7 @@ app.on('ready', async () => {
       // value supplied by the setup window cannot alter this statement.
       const escapedDatabaseName = String(cfg.database).replace(/`/g, '``')
       await conn.query(`CREATE DATABASE IF NOT EXISTS \`${escapedDatabaseName}\``)
+
       await conn.end()
 
       // Now test connection to the specific database
@@ -570,54 +880,21 @@ app.on('ready', async () => {
   })
 
   ipcMain.handle('database:migrate', async (_e, cfg) => {
-    const dbUrl = databaseUrl(cfg)
-
-    const backendPath = app.isPackaged
-      ? path.join(process.resourcesPath, 'backend')
-      : path.join(__dirname, '../backend')
-
-    return new Promise((resolve, reject) => {
-      let output = ''
-      let errorOutput = ''
-
-      const command = app.isPackaged ? process.execPath : 'npx'
-      const args = app.isPackaged
-        ? embeddedNodeArgs(path.join(backendPath, 'node_modules', 'prisma', 'build', 'index.js')).concat(['migrate', 'deploy'])
-        : ['prisma', 'migrate', 'deploy']
-      const proc = spawn(command, args, {
-        cwd: backendPath,
-        shell: false,
-        env: bundledNodeEnv({ DATABASE_URL: dbUrl })
-      })
-
-      proc.stdout.on('data', (data) => {
-        output += data.toString()
-        log(`Migration: ${data.toString().trimEnd()}`)
-      })
-
-      proc.stderr.on('data', (data) => {
-        errorOutput += data.toString()
-        log(`Migration Error: ${data.toString().trimEnd()}`)
-      })
-
-      proc.on('close', code => {
-        if (code === 0) {
-          resolve({ success: true })
-        } else {
-          reject(new Error(`Schema push failed (code ${code}): ${errorOutput || output}`))
-        }
-      })
-
-      setTimeout(() => {
-        proc.kill()
-        reject(new Error('Schema push timeout after 3 minutes'))
-      }, 180000)
-    })
+    try {
+      return await runMigrations(cfg)
+    } catch (err) {
+      log(`Migration failed: ${err.stack || err.message}`)
+      throw err
+    }
   })
 
   ipcMain.handle('db:createAdmin', async (_e, data) => {
     try {
-      const bcrypt = require('bcrypt')
+      // Pure-JS bcrypt: identical $2a/$2b hashes to the backend's bcryptjs, and
+      // unlike the native bcrypt module it cannot be packaged with the wrong
+      // platform's binary (an earlier Linux build had shipped an ELF bcrypt on
+      // Windows, which failed to load as "not a valid Win32 application").
+      const bcrypt = require('bcryptjs')
       const mysql = require('mysql2/promise')
 
       // Use the dbConfig passed from the wizard
@@ -660,13 +937,26 @@ app.on('ready', async () => {
 
       if (result.canceled || !result.filePath) return { success: false, canceled: true }
 
-      const util = require('util')
-      const exec = util.promisify(require('child_process').exec)
-      
+      const { spawn } = require('child_process')
       const db = cfg.database
-      const dumpCmd = `mysqldump -h ${databaseHost(db.host)} -P ${db.port} -u ${db.username} ${db.password ? `-p"${db.password}"` : ''} ${db.database} > "${result.filePath}"`
+      const host = databaseHost(db.host)
+      const args = ['-h', host, '-P', String(db.port), '-u', db.username]
+      if (db.password) args.push(`-p${db.password}`)
+      args.push(db.database)
       
-      await exec(dumpCmd)
+      await new Promise((resolve, reject) => {
+        const proc = spawn('mysqldump', args, {
+          stdio: ['ignore', 'pipe', 'pipe'],
+          env: { ...process.env, MYSQL_PWD: db.password || '' }
+        })
+        const output = fs.createWriteStream(result.filePath)
+        proc.stdout.pipe(output)
+        proc.on('error', reject)
+        proc.on('close', code => {
+          if (code === 0) resolve()
+          else reject(new Error(`mysqldump exited with code ${code}`))
+        })
+      })
       return { success: true, filePath: result.filePath }
     } catch (err) {
       log(`Backup failed: ${err.stack || err.message}`)
@@ -689,13 +979,26 @@ app.on('ready', async () => {
       if (result.canceled || !result.filePaths.length) return { success: false, canceled: true }
       const filePath = result.filePaths[0]
 
-      const util = require('util')
-      const exec = util.promisify(require('child_process').exec)
-      
+      const { spawn } = require('child_process')
       const db = cfg.database
-      const restoreCmd = `mysql -h ${databaseHost(db.host)} -P ${db.port} -u ${db.username} ${db.password ? `-p"${db.password}"` : ''} ${db.database} < "${filePath}"`
+      const host = databaseHost(db.host)
+      const args = ['-h', host, '-P', String(db.port), '-u', db.username]
+      if (db.password) args.push(`-p${db.password}`)
+      args.push(db.database)
       
-      await exec(restoreCmd)
+      await new Promise((resolve, reject) => {
+        const proc = spawn('mysql', args, {
+          stdio: ['pipe', 'pipe', 'pipe'],
+          env: { ...process.env, MYSQL_PWD: db.password || '' }
+        })
+        const input = fs.createReadStream(filePath)
+        input.pipe(proc.stdin)
+        proc.on('error', reject)
+        proc.on('close', code => {
+          if (code === 0) resolve()
+          else reject(new Error(`mysql exited with code ${code}`))
+        })
+      })
       return { success: true }
     } catch (err) {
       log(`Restore failed: ${err.stack || err.message}`)
@@ -717,17 +1020,143 @@ app.on('ready', async () => {
     }
   })
 
+  ipcMain.handle('license:validate', async (_e, licenseKey) => {
+    try {
+      if (!licenseKey || !licenseKey.trim()) {
+        return { success: false, error: 'License key is required' }
+      }
+
+      const baseUrl = process.env.KEYGEN_API_URL || 'https://api.keygen.sh'
+      const accountId = process.env.KEYGEN_ACCOUNT_ID
+      const apiToken = process.env.KEYGEN_API_TOKEN
+
+      if (!accountId || !apiToken) {
+        return { success: false, error: 'License server not configured' }
+      }
+
+      const parsed = parseLicenseKey(licenseKey)
+      const requestHeaders = {
+        'Accept': 'application/vnd.api+json',
+        'Authorization': `Bearer ${apiToken}`,
+      }
+
+      const resolved = await resolveKeygenLicense(baseUrl, accountId, requestHeaders, licenseKey)
+      if (!resolved.ok) {
+        return { success: false, error: resolved.error }
+      }
+
+      const resource = resolved.resource
+      const attrs = resource.attributes || {}
+      const licenseId = resource.id
+      const policyId = (resource.relationships && resource.relationships.policy && resource.relationships.policy.data && resource.relationships.policy.data.id) || null
+
+      // Check license status and expiry
+      const status = String(attrs.status || '').toUpperCase()
+      if (['EXPIRED', 'SUSPENDED', 'REVOKED', 'BANNED'].includes(status)) {
+        return { success: false, error: `License ${status.toLowerCase()}` }
+      }
+      if (attrs.suspended) {
+        return { success: false, error: 'License suspended' }
+      }
+      if (attrs.expiry && Date.now() > new Date(attrs.expiry).getTime()) {
+        return { success: false, error: 'License has expired' }
+      }
+
+      const maxMachines = typeof attrs.maxMachines === 'number' ? attrs.maxMachines : null
+
+      // Device binding: register this machine against the license (idempotent).
+      const machineId = require('node-machine-id')
+      const deviceFingerprint = await machineId.machineId({ original: true })
+
+      // Bind the device whenever we have a license id, regardless of the seat
+      // cap (null means unlimited — the device should still be registered).
+      if (licenseId) {
+        // Machines are created at the account level with a license relationship;
+        // the nested /licenses/{id}/machines route only supports listing.
+        const machineResponse = await fetchWithTimeout(`${baseUrl}/v1/accounts/${accountId}/machines`, {
+          method: 'POST',
+          headers: { ...requestHeaders, 'Content-Type': 'application/vnd.api+json' },
+          body: JSON.stringify({
+            data: {
+              type: 'machines',
+              attributes: {
+                fingerprint: deviceFingerprint,
+                name: require('os').hostname(),
+              },
+              relationships: {
+                license: { data: { type: 'licenses', id: licenseId } },
+              },
+            },
+          }),
+        })
+
+        if (!machineResponse.ok && machineResponse.status !== 409 && machineResponse.status !== 422) {
+          const errData = await machineResponse.json().catch(() => ({}))
+          const detail = (errData.errors && errData.errors[0] && errData.errors[0].detail) || `Machine registration failed (${machineResponse.status})`
+          return { success: false, error: detail }
+        }
+
+        if (machineResponse.status === 422) {
+          const errData = await machineResponse.json().catch(() => ({}))
+          const detail = (errData.errors && errData.errors[0] && errData.errors[0].detail) || ''
+          // A machine with this fingerprint already exists — treat as success.
+          if (!/already|exists|taken/i.test(detail)) {
+            return { success: false, error: detail || 'License device limit reached' }
+          }
+        }
+      }
+
+      // Save license locally for offline validation
+      const licenseData = {
+        licenseKey: parsed.raw,
+        licenseId,
+        product: attrs.name || 'ADERUIX POS',
+        policy: policyId || 'Standard',
+        issuedAt: Date.now(),
+        expiresAt: attrs.expiry ? new Date(attrs.expiry).getTime() : null,
+        features: (attrs.metadata && attrs.metadata.features) || ['pos', 'reports', 'inventory', 'users'],
+        maxDevices: maxMachines,
+        deviceFingerprint,
+        validatedAt: Date.now(),
+      }
+
+      // Persist the activation for the backend, which reads it via
+      // LICENSE_FILE_PATH at every startup.
+      fs.writeFileSync(getLicenseFilePath(), JSON.stringify(licenseData, null, 2))
+
+      // During a first-run setup no configuration exists yet — it is written by
+      // setup:complete after the database/admin steps, so absence of a config is
+      // not an error here. Only refresh the stored copy when one already exists
+      // (activation-only mode).
+      const cfg = loadConfig()
+      if (cfg) {
+        cfg.license = licenseData
+        saveConfig(cfg)
+      }
+
+      return { success: true, license: licenseData }
+    } catch (err) {
+      log(`License validation failed: ${err.stack || err.message}`)
+      return { success: false, error: err.message }
+    }
+  })
+
   ipcMain.handle('setup:complete', async (_e, cfg) => {
+    // Keep a reference to the setup window so it can be closed only AFTER the
+    // application has started; closing earlier destroyed the renderer that was
+    // awaiting this result, leaving an invisible zombie app on failure.
+    const setupWindow = mainWindow
     try {
       if (!cfg.jwtSecret) {
         cfg.jwtSecret = crypto.randomBytes(64).toString('hex')
       }
 
+      await startApplication(cfg)
+
+      // Only save config after successful startup
       saveConfig(cfg)
 
-      if (mainWindow) mainWindow.close()
-
-      await startApplication(cfg)
+      if (setupWindow && !setupWindow.isDestroyed()) setupWindow.close()
 
       return { success: true }
     } catch (err) {
@@ -736,9 +1165,43 @@ app.on('ready', async () => {
     }
   })
 
+  // Activation-only completion: used when a configuration already exists but the
+  // license was never activated. Reuses the saved database/JWT configuration and
+  // launches the app once a valid license has been written.
+  ipcMain.handle('setup:complete-license-only', async () => {
+    const setupWindow = mainWindow
+    try {
+      const cfg = loadConfig()
+      if (!cfg) {
+        return { success: false, error: 'No saved configuration found. Please run the full setup.' }
+      }
+
+      await startApplication(cfg)
+
+      if (setupWindow && !setupWindow.isDestroyed()) setupWindow.close()
+
+      return { success: true }
+    } catch (err) {
+      log(`License activation failed: ${err.stack || err.message}`)
+      return { success: false, error: err.message }
+    }
+  })
+
   // Start app
   if (!configExists()) {
     createSetupWindow()
+  } else if (!licenseFileExists()) {
+    // Configuration exists but activation never completed (for example an
+    // installation created by a build that predates the licensing step).
+    // Reopen the wizard in activation-only mode so the license gate can be
+    // satisfied without redoing the database and admin setup.
+    createSetupWindow({ licenseOnly: true })
+  } else if (!(await storedLicenseIsValid())) {
+    // The stored activation is no longer valid (the license was deleted,
+    // revoked, suspended or expired in Keygen). Reopen activation instead of
+    // letting the backend crash on startup.
+    log('Stored license is no longer valid; reopening activation.')
+    createSetupWindow({ licenseOnly: true })
   } else {
     try {
       const cfg = loadConfig()
@@ -746,6 +1209,12 @@ app.on('ready', async () => {
     } catch (err) {
       log(`Startup failed: ${err.stack || err.message}`)
       dialog.showErrorBox('Retail CRM startup failed', `${err.message}\n\nLog file:\n${getLogPath()}`)
+      // Kill child servers before quitting, otherwise they keep ports
+      // 3000/3001 occupied and break the next launch.
+      if (backendProcess) backendProcess.kill()
+      if (frontendProcess) frontendProcess.kill()
+      backendProcess = null
+      frontendProcess = null
       app.quit()
     }
   }

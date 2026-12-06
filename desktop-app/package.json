@@ -5,10 +5,10 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "pack": "electron-builder --dir",
-    "dist": "electron-builder",
-    "dist:win": "electron-builder --win --x64",
-    "dist:linux": "electron-builder --linux AppImage --x64"
+    "prepare:resources": "node scripts/prepare-resources.js",
+    "pack": "npm run prepare:resources && electron-builder --dir",
+    "dist": "npm run prepare:resources && electron-builder",
+    "dist:win": "npm run prepare:resources && electron-builder --win --x64"
   },
   "keywords": [
     "retail",
@@ -20,17 +20,18 @@
   "author": "ADERUIX",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^28.0.0",
+    "electron": "28.3.3",
     "electron-builder": "^26.15.3"
   },
   "dependencies": {
-    "bcrypt": "^5.1.1",
-    "mysql2": "^3.11.5"
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "mysql2": "^3.11.5",
+    "node-machine-id": "^1.1.12"
   },
   "build": {
     "appId": "com.aderuix.pos",
     "productName": "ADERUIX POS",
-    "icon": "icon.ico",
     "directories": {
       "output": "dist"
     },
@@ -39,74 +40,44 @@
       "preload.js",
       "setup.html",
       "package.json",
-      "icon.ico"
+      "icon.ico",
+      ".env"
     ],
     "extraResources": [
       {
-        "from": "../backend/dist",
+        "from": "build/backend",
         "to": "backend",
         "filter": [
           "**/*"
         ]
       },
       {
-        "from": "../backend/node_modules",
+        "from": "build/backend/node_modules",
         "to": "backend/node_modules",
         "filter": [
           "**/*"
         ]
       },
       {
-        "from": "../backend/prisma",
-        "to": "backend/prisma",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "../frontend/.next/standalone",
+        "from": "build/frontend",
         "to": "frontend",
         "filter": [
           "**/*"
         ]
       },
       {
-        "from": "../frontend/.next/standalone/node_modules",
+        "from": "build/frontend/node_modules",
         "to": "frontend/node_modules",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "../frontend/.next/static",
-        "to": "frontend/.next/static",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "../frontend/public",
-        "to": "frontend/public",
         "filter": [
           "**/*"
         ]
       }
     ],
     "win": {
+      "icon": "icon.ico",
       "target": [
         {
           "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "linux": {
-      "category": "Office",
-      "target": [
-        {
-          "target": "AppImage",
           "arch": [
             "x64"
           ]

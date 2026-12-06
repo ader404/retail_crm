@@ -87,6 +87,19 @@
         "markUnpaid": "وضع علامة كغير مدفوع"
       }
     },
+    "paymentHistory": {
+      "title": "سجل الدفعات",
+      "empty": "لا توجد دفعات مسجلة بعد",
+      "allDebts": "جميع الديون المستحقة",
+      "table": {
+        "date": "التاريخ",
+        "amount": "المبلغ",
+        "method": "الطريقة",
+        "appliedTo": "مطبقة على",
+        "notes": "ملاحظات",
+        "recordedBy": "سجلها"
+      }
+    },
     "loans": {
       "title": "سجل القروض",
       "table": {

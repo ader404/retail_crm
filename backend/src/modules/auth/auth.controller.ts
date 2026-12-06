@@ -151,6 +151,17 @@ export class AuthController {
     return this.authService.verifyAdminPassword(body.password);
   }
 
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(
+    @Body() body: { refreshToken: string; rememberMe?: boolean },
+    @Request() req: any,
+  ) {
+    const ip = this.getClientIp(req);
+    const userAgent = req.headers['user-agent'];
+    return this.authService.refreshTokens(body.refreshToken, body.rememberMe);
+  }
+
   private getClientIp(request: any): string {
     return (
       request.headers['x-forwarded-for']?.split(',')[0] ||

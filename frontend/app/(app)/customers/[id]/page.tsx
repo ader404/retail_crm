@@ -24,7 +24,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import api from '@/lib/api'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils'
 
 interface CustomerDetail {
   id: string
@@ -37,6 +37,10 @@ interface CustomerDetail {
   debt: number
   totalPaid: number
   createdAt: string
+  paymentHistory?: {
+    id: string; amount: number; method: string; notes?: string | null
+    invoiceNumber?: string | null; recordedBy?: string | null; createdAt: string
+  }[]
   purchases: {
     id: string
     invoiceNumber: string
@@ -101,7 +105,13 @@ export default function CustomerDetailPage({ params }: { params: { id: string } 
 
   const loanMutation = useMutation({
     mutationFn: (data: { amount: number; dueDate?: string; notes?: string }) =>
-      api.post('/loans', { customerId: params.id, type: 'CUSTOMER', ...data }),
+      api.post('/loans', {
+        customerId: params.id,
+        type: 'CUSTOMER_LOAN',
+        principalAmount: data.amount,
+        dueDate: data.dueDate,
+        notes: data.notes,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customer', params.id] })
       toast.success(t('detail.toasts.loanCreated'))
@@ -116,6 +126,7 @@ export default function CustomerDetailPage({ params }: { params: { id: string } 
       api.post('/sales/payments', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customer', params.id] })
+      queryClient.invalidateQueries({ queryKey: ['sales-all'] })
       toast.success(t('detail.toasts.paymentRecorded'))
       setSalePaymentDialog(false)
       setSalePaymentAmount('')
@@ -415,6 +426,45 @@ export default function CustomerDetailPage({ params }: { params: { id: string } 
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Payment history */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('detail.paymentHistory.title')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {!customer.paymentHistory || customer.paymentHistory.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">{t('detail.paymentHistory.empty')}</p>
+            ) : (
+              <div className="rounded-lg border overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('detail.paymentHistory.table.date')}</TableHead>
+                      <TableHead>{t('detail.paymentHistory.table.amount')}</TableHead>
+                      <TableHead>{t('detail.paymentHistory.table.method')}</TableHead>
+                      <TableHead>{t('detail.paymentHistory.table.appliedTo')}</TableHead>
+                      <TableHead>{t('detail.paymentHistory.table.notes')}</TableHead>
+                      <TableHead>{t('detail.paymentHistory.table.recordedBy')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {customer.paymentHistory.map(p => (
+                      <TableRow key={p.id}>
+                        <TableCell className="text-muted-foreground text-xs whitespace-nowrap">{formatDateTime(p.createdAt)}</TableCell>
+                        <TableCell className="font-medium text-emerald-600">{formatCurrency(p.amount)}</TableCell>
+                        <TableCell className="text-sm">{tSales(`paymentMethods.${p.method}` as any)}</TableCell>
+                        <TableCell className="font-mono text-xs">{p.invoiceNumber ?? t('detail.paymentHistory.allDebts')}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{p.notes || '—'}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{p.recordedBy ?? '—'}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

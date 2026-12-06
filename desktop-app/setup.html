@@ -317,7 +317,7 @@
       operations — installed and running on your own machine in minutes.
     </div>
     <div class="brand-stats">
-      <div class="brand-stat"><b>3 steps</b><span>Quick setup</span></div>
+      <div class="brand-stat"><b>4 steps</b><span>Quick setup</span></div>
       <div class="brand-stat"><b>100%</b><span>Local data</span></div>
       <div class="brand-stat"><b>24/7</b><span>Availability</span></div>
     </div>
@@ -345,8 +345,30 @@
         </div>
       </div>
 
-      <!-- Step 1: Database Setup -->
+      <!-- Step 1: License Activation -->
       <div class="step" id="step1">
+        <div class="content-mark">A</div>
+        <h2>License Activation</h2>
+        <p>Enter your license key to activate the application</p>
+
+        <div class="form-group">
+          <label>License Key</label>
+          <input type="text" id="licenseKey" placeholder="ADERUIX-XXXX-XXXX-XXXX" required>
+        </div>
+        <div class="form-group">
+          <small>Enter the full license key exactly as provided by your distributor &mdash; usually a long code starting with <code>key/</code>, or the license ID. The key will be validated online and bound to this device.</small>
+        </div>
+
+        <div id="licenseStatus"></div>
+
+        <div class="button-group">
+          <button class="btn btn-secondary" id="licenseBackBtn" onclick="previousStep()">Back</button>
+          <button class="btn btn-primary" id="validateLicenseBtn" onclick="validateLicense()">Validate &amp; Continue</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Database Setup -->
+      <div class="step" id="step2">
         <div class="content-mark">A</div>
         <h2>Database Configuration</h2>
         <p>Connect the application to your MySQL server</p>
@@ -387,8 +409,8 @@
         </div>
       </div>
 
-      <!-- Step 2: Create Admin Account -->
-      <div class="step" id="step2">
+<!-- Step 3: Create Admin Account -->
+      <div class="step" id="step3">
         <div class="content-mark">A</div>
         <h2>Create Admin Account</h2>
         <p>This account will have full access to the system</p>
@@ -425,12 +447,12 @@
 
         <div class="button-group">
           <button class="btn btn-secondary" onclick="previousStep()">Back</button>
-          <button class="btn btn-primary" onclick="createAdmin()">Create &amp; Continue</button>
+          <button class="btn btn-primary" onclick="createAdmin()">Create & Continue</button>
         </div>
       </div>
 
-      <!-- Step 3: Complete -->
-      <div class="step" id="step3">
+      <!-- Step 4: Complete -->
+      <div class="step" id="step4">
         <div class="content-mark">A</div>
         <h2>Setup Complete</h2>
         <p>Your Retail CRM is ready to launch</p>
@@ -466,8 +488,15 @@
     let currentStep = 0
     let dbConfig = null
 
+    // The desktop shell opens this window with ?mode=license when a database
+    // configuration already exists but the app has not been activated yet.
+    // In that case only the license step is shown and, once activated, the app
+    // launches using the saved configuration.
+    const setupMode = new URLSearchParams(window.location.search).get('mode')
+    const isLicenseOnly = setupMode === 'license'
+
     function updateProgress() {
-      const progress = (currentStep / 3) * 100
+      const progress = (currentStep / 4) * 100
       document.getElementById('progress').style.width = progress + '%'
     }
 
@@ -479,7 +508,7 @@
     }
 
     function nextStep() {
-      if (currentStep < 3) {
+      if (currentStep < 4) {
         showStep(currentStep + 1)
       }
     }
@@ -550,7 +579,57 @@
       }
     }
 
-    window.addEventListener('DOMContentLoaded', runPreflight);
+    window.addEventListener('DOMContentLoaded', () => {
+      if (isLicenseOnly) {
+        document.getElementById('licenseBackBtn').style.display = 'none'
+        showStep(1)
+      } else {
+        runPreflight()
+      }
+    });
+
+    async function validateLicense() {
+      const btn = document.getElementById('validateLicenseBtn')
+      const status = document.getElementById('licenseStatus')
+      const licenseKey = document.getElementById('licenseKey').value.trim()
+
+      if (!licenseKey) {
+        status.innerHTML = '<div class="status-error">Please enter a license key</div>'
+        return
+      }
+
+      btn.disabled = true
+      btn.innerHTML = '<span class="spinner"></span>Validating license...'
+
+      try {
+        const result = await window.electronAPI.validateLicense(licenseKey)
+
+        if (result.success) {
+          if (isLicenseOnly) {
+            status.innerHTML = '<div class="status-success"><span class="spinner"></span>Starting application...</div>'
+            const launch = await window.electronAPI.completeLicenseOnly()
+            if (launch && launch.success) {
+              status.innerHTML = '<div class="status-success">✓ License activated. Launching...</div>'
+            } else {
+              status.innerHTML = '<div class="status-error">✗ Failed to start: ' + ((launch && launch.error) || 'Unknown error') + '</div>'
+              btn.disabled = false
+              btn.innerHTML = 'Validate &amp; Continue'
+            }
+          } else {
+            status.innerHTML = '<div class="status-success">✓ License validated successfully</div>'
+            setTimeout(() => nextStep(), 500)
+          }
+        } else {
+          status.innerHTML = '<div class="status-error">✗ Validation failed: ' + result.error + '</div>'
+          btn.disabled = false
+          btn.innerHTML = 'Validate & Continue'
+        }
+      } catch (error) {
+        status.innerHTML = '<div class="status-error">✗ Error: ' + error.message + '</div>'
+        btn.disabled = false
+        btn.innerHTML = 'Validate & Continue'
+      }
+    }
 
     async function testDatabase() {
       const btn = document.getElementById('testDbBtn')

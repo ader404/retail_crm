@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsNumber, IsArray, IsEnum, Min, ValidateNested } from 'class-validator'
+import { IsString, IsOptional, IsNumber, IsArray, IsEnum, Min, Max, ValidateNested } from 'class-validator'
 import { Type } from 'class-transformer'
 
 export class SaleItemDto {
@@ -31,7 +31,7 @@ export class CreateSaleDto {
   @IsEnum(['CASH', 'CARD', 'BANK_TRANSFER', 'QR'])
   paymentMethod: string
 
-  @Type(() => Number) @IsNumber() @Min(0) @IsOptional()
+  @Type(() => Number) @IsNumber() @Min(0) @Max(100) @IsOptional()
   discount?: number
 
   @IsEnum(['PERCENTAGE', 'FIXED_AMOUNT']) @IsOptional()

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, ForbiddenException } from '@nestjs/common'
+import { Controller, Get, Post, Body, Headers, ForbiddenException } from '@nestjs/common'
 import { ApiTags } from '@nestjs/swagger'
 import { SetupService } from './setup.service'
 import { BootstrapAdminDto } from './dto/bootstrap-admin.dto'
@@ -20,14 +20,26 @@ export class SetupController {
   }
 
   @Post('bootstrap-admin')
-  async bootstrapAdmin(@Body() dto: BootstrapAdminDto) {
+  async bootstrapAdmin(@Body() dto: BootstrapAdminDto, @Headers('x-setup-token') token?: string) {
+    // On a public server, whoever calls this first becomes SUPER_ADMIN. When
+    // BOOTSTRAP_TOKEN is set, the caller must send it in the x-setup-token header.
+    const required = process.env.BOOTSTRAP_TOKEN
+    if (required && token !== required) {
+      throw new ForbiddenException('Invalid setup token')
+    }
     const { isComplete } = await this.setupService.status()
     if (isComplete) throw new ForbiddenException('Setup already completed — an administrator account already exists')
     return this.setupService.bootstrapAdmin(dto)
   }
 
+  // Unauthenticated and opens a connection to a host chosen by the caller, so it
+  // is only allowed while first-run setup is still open, and never on the hosted server.
   @Post('test-connection')
-  testConnection(@Body() dto: TestConnectionDto) {
+  async testConnection(@Body() dto: TestConnectionDto) {
+    const { isComplete } = await this.setupService.status()
+    if (isComplete || process.env.HOSTED_DEPLOYMENT === 'true') {
+      throw new ForbiddenException('Connection test is not available')
+    }
     return this.setupService.testConnection(dto)
   }
 }

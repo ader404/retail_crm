@@ -5,6 +5,7 @@ import { NestExpressApplication } from '@nestjs/platform-express'
 import { AppModule } from './app.module'
 import { getUploadsDir } from './common/uploads-path'
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
+import { LicenseService } from './modules/license/license.service'
 import helmet from 'helmet'
 
 
@@ -15,6 +16,31 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule)
   const logger = new Logger('Bootstrap')
+
+  // Behind Render's proxy every request would otherwise appear to come from the
+  // proxy's IP, so the rate limiter would treat all users as one client.
+  if (process.env.TRUST_PROXY) {
+    app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1)
+  }
+
+  // Validate the license before serving any traffic. A missing, expired,
+  // revoked or tampered license blocks startup. When no license file exists the
+  // desktop shell reopens the setup wizard in activation mode so the user can
+  // license the installation.
+  const licenseService = app.get(LicenseService)
+  const licenseCheck = await licenseService.validateLicense()
+  if (!licenseCheck.valid) {
+    logger.error(`License validation failed: ${licenseCheck.error}`)
+    logger.error('License details:', JSON.stringify(licenseCheck, null, 2))
+    throw new Error(`License validation failed: ${licenseCheck.error}. Please ensure a valid license is configured.`)
+  }
+  logger.log('License validation passed')
+  if (licenseCheck.license) {
+    const expires = licenseCheck.license.expiresAt
+      ? new Date(licenseCheck.license.expiresAt).toISOString()
+      : 'never'
+    logger.log(`License: ${licenseCheck.license.product} (${licenseCheck.license.policy}) - Expires: ${expires}`)
+  }
 
   app.useGlobalFilters(new AllExceptionsFilter())
 

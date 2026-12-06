@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { Edit2 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { formatCurrency } from '@/lib/utils'
 
 interface CartItem {
+  lineId?: string
   product: {
     id: string
     name: string
@@ -37,23 +38,38 @@ export function EditCartItemModal({ item, open, onClose, onSave }: EditCartItemM
   const [discount, setDiscount] = useState(item?.discount || 0)
   const [discountType, setDiscountType] = useState<'PERCENTAGE' | 'FIXED_AMOUNT'>('PERCENTAGE')
 
-  // Update state when item changes
-  useState(() => {
+  // Re-sync local state when a different cart line is opened
+  useEffect(() => {
     if (item) {
       setQuantity(item.quantity)
       setPrice(item.price)
       setDiscount(item.discount)
+      setDiscountType('FIXED_AMOUNT')
     }
-  })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.lineId, item?.product.id])
 
   if (!item) return null
 
   const subtotal = price * quantity
-  const discountAmount = discountType === 'PERCENTAGE' ? (subtotal * discount / 100) : discount
+  const discountAmount = discountType === 'PERCENTAGE' ? (subtotal * discount / 100) : discount * quantity
   const total = Math.max(0, subtotal - discountAmount)
 
   const handleSave = () => {
-    onSave(item.product.id, { quantity, price, discount, discountType })
+    // The backend applies the item discount as a FIXED amount PER UNIT:
+    // line total = (sellingPrice - discount) * quantity.
+    // Convert whatever the user typed into that representation.
+    const safePrice = Math.max(0, price)
+    let perUnit = 0
+    if (discountType === 'PERCENTAGE') {
+      perUnit = safePrice * Math.min(discount, 100) / 100
+    } else {
+      perUnit = quantity > 0 ? discount / quantity : 0
+    }
+    perUnit = Math.min(Math.max(0, perUnit), safePrice)
+    // Identify the cart line by its generated lineId (fallback to product id
+    // only for held sales persisted before line ids existed).
+    onSave(item.lineId ?? item.product.id, { quantity, price: safePrice, discount: perUnit, discountType })
     onClose()
   }
 

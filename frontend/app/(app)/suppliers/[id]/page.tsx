@@ -87,7 +87,8 @@ export default function SupplierDetailPage({ params }: { params: { id: string } 
 
   const paymentMutation = useMutation({
     mutationFn: (data: { amount: number; notes?: string }) =>
-      api.post(`/suppliers/payments`, { supplierId: params.id, ...data }),
+      // paymentMethod is required by the backend supplier-payment DTO.
+      api.post(`/suppliers/payments`, { supplierId: params.id, paymentMethod: 'CASH', ...data }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier', params.id] })
       toast.success(t('detail.toasts.paymentRecorded'))
@@ -100,7 +101,13 @@ export default function SupplierDetailPage({ params }: { params: { id: string } 
 
   const loanMutation = useMutation({
     mutationFn: (data: { amount: number; dueDate?: string; notes?: string }) =>
-      api.post('/loans', { supplierId: params.id, type: 'SUPPLIER', ...data }),
+      api.post('/loans', {
+        supplierId: params.id,
+        type: 'SUPPLIER_LOAN',
+        principalAmount: data.amount,
+        dueDate: data.dueDate,
+        notes: data.notes,
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['supplier', params.id] })
       toast.success(t('detail.toasts.loanCreated'))

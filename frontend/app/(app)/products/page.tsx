@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogStickyActions } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Switch } from '@/components/ui/switch'
 import { BarcodeScannerDialog } from '@/components/barcode/barcode-scanner-dialog'
 import { AuthImage } from '@/components/ui/auth-image'
+import { compressImage } from '@/lib/image-compress'
 import api from '@/lib/api'
 import { formatCurrency } from '@/lib/utils'
 
@@ -58,6 +59,8 @@ type Tab = 'products' | 'categories' | 'brands'
 
 export default function ProductsPage() {
   const t = useTranslations('products')
+  const ts = useTranslations('suppliers')
+  const tRoot = useTranslations()
   const router = useRouter()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('products')
@@ -74,6 +77,13 @@ export default function ProductsPage() {
   const [pendingImage, setPendingImage] = useState<PendingImage>(null)
   const [catName, setCatName] = useState('')
   const [brandName, setBrandName] = useState('')
+  const [addingCat, setAddingCat] = useState(false)
+  const [inlineCatName, setInlineCatName] = useState('')
+  const emptySupplierForm = { companyName: '', contactPerson: '', phone: '', email: '', address: '' }
+  const [supplierDialogOpen, setSupplierDialogOpen] = useState(false)
+  const [supplierForm, setSupplierForm] = useState(emptySupplierForm)
+  const [addingBrand, setAddingBrand] = useState(false)
+  const [inlineBrandName, setInlineBrandName] = useState('')
   const [scannerOpen, setScannerOpen] = useState(false)
   const [formScannerOpen, setFormScannerOpen] = useState(false)
   const [stockDialogOpen, setStockDialogOpen] = useState(false)
@@ -121,7 +131,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
   async function uploadPendingImageIfAny(productId: string) {
     if (!pendingImage) return
     const fd = new FormData()
-    fd.append('file', pendingImage.file)
+    fd.append('file', await compressImage(pendingImage.file))
     await api.post(`/products/${productId}/image`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })
   }
 
@@ -157,6 +167,17 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['categories'] }); toast.success(t('toasts.categoryCreated')); setCatName('') },
     onError: (e: any) => toast.error(e.response?.data?.message ?? t('toasts.failed')),
   })
+  const addInlineCategory = () => {
+    const name = inlineCatName.trim()
+    if (!name) return
+    createCatMutation.mutate(name, {
+      onSuccess: (res) => {
+        f('categoryId', res.data.id)
+        setInlineCatName('')
+        setAddingCat(false)
+      },
+    })
+  }
   const deleteCatMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/products/categories/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categories'] }),
@@ -167,6 +188,33 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['brands'] }); toast.success(t('toasts.brandCreated')); setBrandName('') },
     onError: (e: any) => toast.error(e.response?.data?.message ?? t('toasts.failed')),
   })
+  const closeSupplierDialog = () => { setSupplierDialogOpen(false); setSupplierForm(emptySupplierForm) }
+  const createSupplierMutation = useMutation({
+    mutationFn: (data: typeof emptySupplierForm) => {
+      // Send only filled optional fields: the backend rejects an empty email string.
+      const payload: Record<string, string> = { companyName: data.companyName.trim() }
+      ;(['contactPerson', 'phone', 'email', 'address'] as const).forEach((k) => { if (data[k].trim()) payload[k] = data[k].trim() })
+      return api.post('/suppliers', payload)
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['suppliers'] })
+      toast.success(ts('list.toasts.created'))
+      f('supplierId', res.data.id)
+      closeSupplierDialog()
+    },
+    onError: (e: any) => toast.error(e.response?.data?.message ?? ts('list.toasts.failed')),
+  })
+  const addInlineBrand = () => {
+    const name = inlineBrandName.trim()
+    if (!name) return
+    createBrandMutation.mutate(name, {
+      onSuccess: (res) => {
+        f('brandId', res.data.id)
+        setInlineBrandName('')
+        setAddingBrand(false)
+      },
+    })
+  }
   const deleteBrandMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/products/brands/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['brands'] }),
@@ -709,24 +757,67 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
               </div>
               <div className="space-y-1.5">
                 <Label>{t('dialog.category')}</Label>
-                <Select value={form.categoryId} onValueChange={(v) => f('categoryId', v)}>
-                  <SelectTrigger><SelectValue placeholder={t('dialog.selectPlaceholder')} /></SelectTrigger>
-                  <SelectContent>{categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-                </Select>
+                <div className="flex gap-2">
+                  <Select value={form.categoryId} onValueChange={(v) => f('categoryId', v)}>
+                    <SelectTrigger><SelectValue placeholder={t('dialog.selectPlaceholder')} /></SelectTrigger>
+                    <SelectContent>{categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" size="icon" className="shrink-0" onClick={() => setAddingCat((v) => !v)}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+                {addingCat && (
+                  <div className="flex gap-2">
+                    <Input
+                      autoFocus
+                      placeholder={t('categories.namePlaceholder')}
+                      value={inlineCatName}
+                      onChange={(e) => setInlineCatName(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addInlineCategory() } }}
+                    />
+                    <Button type="button" disabled={createCatMutation.isPending || !inlineCatName.trim()} onClick={addInlineCategory}>
+                      {t('categories.add')}
+                    </Button>
+                  </div>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label>{t('dialog.brand')}</Label>
-                <Select value={form.brandId} onValueChange={(v) => f('brandId', v)}>
-                  <SelectTrigger><SelectValue placeholder={t('dialog.none')} /></SelectTrigger>
-                  <SelectContent>{brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
-                </Select>
+                <div className="flex gap-2">
+                  <Select value={form.brandId} onValueChange={(v) => f('brandId', v)}>
+                    <SelectTrigger><SelectValue placeholder={t('dialog.none')} /></SelectTrigger>
+                    <SelectContent>{brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" size="icon" className="shrink-0" onClick={() => setAddingBrand((v) => !v)}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+                {addingBrand && (
+                  <div className="flex gap-2">
+                    <Input
+                      autoFocus
+                      placeholder={t('brands.namePlaceholder')}
+                      value={inlineBrandName}
+                      onChange={(e) => setInlineBrandName(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addInlineBrand() } }}
+                    />
+                    <Button type="button" disabled={createBrandMutation.isPending || !inlineBrandName.trim()} onClick={addInlineBrand}>
+                      {t('brands.add')}
+                    </Button>
+                  </div>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label>{t('dialog.supplier')} *</Label>
-                <Select value={form.supplierId} onValueChange={(v) => f('supplierId', v)}>
-                  <SelectTrigger><SelectValue placeholder={t('dialog.none')} /></SelectTrigger>
-                  <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={s.id}>{s.companyName}</SelectItem>)}</SelectContent>
-                </Select>
+                <div className="flex gap-2">
+                  <Select value={form.supplierId} onValueChange={(v) => f('supplierId', v)}>
+                    <SelectTrigger><SelectValue placeholder={t('dialog.none')} /></SelectTrigger>
+                    <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={s.id}>{s.companyName}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" size="icon" className="shrink-0" onClick={() => setSupplierDialogOpen(true)}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
               <div className="space-y-1.5"><Label>{t('dialog.costPrice')}</Label><Input type="number" min="0" step="0.01" value={form.costPrice} onChange={(e) => f('costPrice', e.target.value)} required /></div>
               <div className="space-y-1.5"><Label>{t('dialog.sellingPrice')}</Label><Input type="number" min="0" step="0.01" value={form.sellingPrice} onChange={(e) => f('sellingPrice', e.target.value)} required /></div>
@@ -800,9 +891,32 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
+            <DialogStickyActions className="justify-end">
               <Button type="button" variant="outline" onClick={closeDialog}>{t('dialog.cancel')}</Button>
               <Button type="submit" disabled={isPending}>{isPending ? t('dialog.saving') : t('dialog.save')}</Button>
+            </DialogStickyActions>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick-add supplier dialog (opened from the product form) */}
+      <Dialog open={supplierDialogOpen} onOpenChange={(open) => !open && closeSupplierDialog()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>{ts('list.dialog.addTitle')}</DialogTitle></DialogHeader>
+          <form
+            onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); createSupplierMutation.mutate(supplierForm) }}
+            className="space-y-3 mt-2"
+          >
+            <div className="space-y-1.5"><Label>{ts('list.dialog.fields.companyName')}</Label><Input value={supplierForm.companyName} onChange={(e) => setSupplierForm((p) => ({ ...p, companyName: e.target.value }))} required autoFocus /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5"><Label>{ts('list.dialog.fields.contactPerson')}</Label><Input value={supplierForm.contactPerson} onChange={(e) => setSupplierForm((p) => ({ ...p, contactPerson: e.target.value }))} /></div>
+              <div className="space-y-1.5"><Label>{tRoot('common.phone')}</Label><Input value={supplierForm.phone} onChange={(e) => setSupplierForm((p) => ({ ...p, phone: e.target.value }))} /></div>
+            </div>
+            <div className="space-y-1.5"><Label>{tRoot('common.email')}</Label><Input type="email" value={supplierForm.email} onChange={(e) => setSupplierForm((p) => ({ ...p, email: e.target.value }))} /></div>
+            <div className="space-y-1.5"><Label>{tRoot('common.address')}</Label><Input value={supplierForm.address} onChange={(e) => setSupplierForm((p) => ({ ...p, address: e.target.value }))} /></div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button type="button" variant="outline" onClick={closeSupplierDialog}>{tRoot('actions.cancel')}</Button>
+              <Button type="submit" disabled={createSupplierMutation.isPending}>{createSupplierMutation.isPending ? ts('list.dialog.saving') : tRoot('actions.save')}</Button>
             </div>
           </form>
         </DialogContent>

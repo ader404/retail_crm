@@ -4,7 +4,6 @@
   "saving": "Enregistrement...",
   "save": "Enregistrer",
   "cancel": "Annuler",
-
   "company": {
     "title": "Entreprise et Reçu",
     "description": "Affiché sur les reçus imprimés et partagés",
@@ -29,20 +28,17 @@
     "showTaxIdOnReceipt": "Afficher le Numéro Fiscal sur le Reçu",
     "saveButton": "Enregistrer les Paramètres du Reçu"
   },
-
   "language": {
     "title": "Préférence de Langue",
     "description": "Choisissez votre langue préférée pour l'interface",
     "currentLanguage": "Langue Actuelle",
     "selectLanguage": "Sélectionner la Langue"
   },
-
   "languages": {
     "en": "English",
     "fr": "Français",
     "ar": "العربية"
   },
-
   "toasts": {
     "settingsSaved": "Paramètres du reçu enregistrés",
     "settingsFailed": "Échec de l'enregistrement des paramètres",
@@ -52,5 +48,28 @@
     "languageUpdateFailed": "Échec de la mise à jour de la préférence de langue",
     "languageChanged": "Langue changée en {language}",
     "languageChangeFailed": "Échec du changement de langue"
+  },
+  "license": {
+    "title": "Licence",
+    "description": "Votre installation est sous licence et activée pour cet appareil",
+    "license": "Licence",
+    "active": "Licence active",
+    "invalid": "Licence non active",
+    "product": "Produit",
+    "expiresOn": "Expire le",
+    "unknown": "Inconnu",
+    "never": "Jamais",
+    "deviceBound": "Lié à l'appareil",
+    "yes": "Oui",
+    "no": "Non",
+    "maxDevices": "Appareils max",
+    "features": "Fonctionnalités",
+    "none": "Aucune",
+    "refresh": "Actualiser",
+    "noLicenseFound": "Aucun fichier de licence trouvé",
+    "enterKeyPrompt": "Saisissez la clé de licence fournie par votre distributeur pour activer cette installation.",
+    "activate": "Activer",
+    "activated": "Licence activée avec succès",
+    "activationFailed": "Échec de l'activation de la licence"
   }
 }

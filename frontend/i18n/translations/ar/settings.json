@@ -4,7 +4,6 @@
   "saving": "جاري الحفظ...",
   "save": "حفظ",
   "cancel": "إلغاء",
-
   "company": {
     "title": "الشركة والإيصال",
     "description": "يظهر على الإيصالات المطبوعة والمشتركة",
@@ -29,20 +28,17 @@
     "showTaxIdOnReceipt": "إظهار الرقم الضريبي على الإيصال",
     "saveButton": "حفظ إعدادات الإيصال"
   },
-
   "language": {
     "title": "تفضيل اللغة",
     "description": "اختر لغتك المفضلة للواجهة",
     "currentLanguage": "اللغة الحالية",
     "selectLanguage": "اختر اللغة"
   },
-
   "languages": {
     "en": "English",
     "fr": "Français",
     "ar": "العربية"
   },
-
   "toasts": {
     "settingsSaved": "تم حفظ إعدادات الإيصال",
     "settingsFailed": "فشل حفظ الإعدادات",
@@ -52,5 +48,28 @@
     "languageUpdateFailed": "فشل تحديث تفضيل اللغة",
     "languageChanged": "تم تغيير اللغة إلى {language}",
     "languageChangeFailed": "فشل تغيير اللغة"
+  },
+  "license": {
+    "title": "الترخيص",
+    "description": "تثبيتك مرخّص ومُفعّل لهذا الجهاز",
+    "license": "الترخيص",
+    "active": "الترخيص نشط",
+    "invalid": "الترخيص غير نشط",
+    "product": "المنتج",
+    "expiresOn": "ينتهي في",
+    "unknown": "غير معروف",
+    "never": "أبداً",
+    "deviceBound": "مرتبط بالجهاز",
+    "yes": "نعم",
+    "no": "لا",
+    "maxDevices": "الحد الأقصى للأجهزة",
+    "features": "الميزات",
+    "none": "لا شيء",
+    "refresh": "تحديث",
+    "noLicenseFound": "لم يتم العثور على ملف الترخيص",
+    "enterKeyPrompt": "أدخل مفتاح الترخيص المقدم من الموزع الخاص بك لتفعيل هذه النسخة.",
+    "activate": "تفعيل",
+    "activated": "تم تفعيل الترخيص بنجاح",
+    "activationFailed": "فشل تفعيل الترخيص"
   }
 }

@@ -4,7 +4,7 @@
   "backToSales": "Back to Sales",
   "viewDeleted": "View Deleted",
   "exportPDF": "Export PDF",
-  "searchPlaceholder": "Search invoice or customer...",
+  "searchPlaceholder": "Search invoice, customer, product, SKU, IMEI...",
   "records": "{count} records",
   "noSalesYet": "No sales yet",
   "noDeletedSales": "No deleted sales",
@@ -14,7 +14,10 @@
   "walkIn": "Walk-in",
   "filters": {
     "paymentStatus": "Payment Status",
-    "status": "Status"
+    "status": "Status",
+    "from": "From",
+    "to": "To",
+    "clear": "Clear filters"
   },
   "paymentStatuses": {
     "PAID": "Paid",
@@ -74,7 +77,25 @@
     "refund": "Refund",
     "imei": "IMEI",
     "imeis": "IMEIs",
-    "processing": "Processing..."
+    "processing": "Processing...",
+    "refunded": "Refunded",
+    "refundSelected": "Refund selected ({count})",
+    "refundRemaining": "Refund remaining"
+  },
+  "refundsPage": {
+    "title": "Refunded Items",
+    "all": "All refunds",
+    "active": "Active",
+    "items": "Items",
+    "amount": "Amount",
+    "full": "Full refund",
+    "partial": "Partial refund",
+    "empty": "No refunds yet"
+  },
+  "refundHistory": {
+    "title": "Refund history",
+    "cancelled": "Cancelled",
+    "cancelRefund": "Cancel refund"
   },
   "restoreConfirm": {
     "title": "Restore Sale?",
@@ -90,6 +111,8 @@
     "deleteSuccess": "Sale deleted successfully",
     "deleteFailed": "Failed to delete sale",
     "restoreSuccess": "Sale restored successfully",
-    "restoreFailed": "Failed to restore sale"
+    "restoreFailed": "Failed to restore sale",
+    "refundCancelled": "Refund cancelled",
+    "refundCancelFailed": "Failed to cancel refund"
   }
 }

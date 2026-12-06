@@ -1,100 +1,51 @@
 @echo off
-echo ========================================
-echo Retail CRM Desktop - Complete Build
-echo ========================================
-echo.
-echo This will:
-echo 1. Install desktop app dependencies
-echo 2. Build backend with dependencies
-echo 3. Build frontend with dependencies
-echo 4. Create Windows installer (.exe)
-echo.
-echo Estimated time: 10-15 minutes
-echo.
-pause
+REM Build script for Retail CRM Desktop App (Windows)
+REM Usage: BUILD.bat
 
-cd /d "%~dp0desktop-app"
+echo Building Retail CRM Desktop App (Windows)
+echo Root directory: %CD%
 
-echo.
-echo [1/6] Installing desktop app dependencies...
-call npm install
-if %errorlevel% neq 0 (
-    echo ERROR: Failed to install desktop app dependencies
-    pause
+REM Check prerequisites
+node --version >nul 2>&1
+if errorlevel 1 (
+    echo Node.js not found. Please install Node.js 20+
     exit /b 1
 )
 
-echo.
-echo [2/6] Installing backend dependencies...
-cd /d "%~dp0backend"
-call npm install
-if %errorlevel% neq 0 (
-    echo ERROR: Failed to install backend dependencies
-    pause
+npm --version >nul 2>&1
+if errorlevel 1 (
+    echo npm not found. Please install npm
     exit /b 1
 )
 
-echo.
-echo [3/6] Generating Prisma client...
-call npx prisma generate
-if %errorlevel% neq 0 (
-    echo ERROR: Failed to generate Prisma client
-    pause
-    exit /b 1
-)
+echo Node.js and npm found
 
-echo.
-echo [4/6] Building backend...
-call npm run build
-if %errorlevel% neq 0 (
-    echo ERROR: Failed to build backend
-    pause
-    exit /b 1
-)
+REM Install dependencies (workspace root; per-package installs are hoisted)
+echo Installing dependencies...
+npm install --no-audit --no-fund
+if errorlevel 1 exit /b 1
 
-echo.
-echo [5/6] Installing and building frontend...
-cd /d "%~dp0frontend"
-call npm install
-if %errorlevel% neq 0 (
-    echo ERROR: Failed to install frontend dependencies
-    pause
-    exit /b 1
-)
+REM Build backend
+echo Building backend...
+cd backend
+npm run build
+if errorlevel 1 exit /b 1
+cd ..
 
-call npm run build
-if %errorlevel% neq 0 (
-    echo ERROR: Failed to build frontend
-    pause
-    exit /b 1
-)
+REM Build frontend
+echo Building frontend...
+cd frontend
+npm run build
+if errorlevel 1 exit /b 1
+cd ..
 
-echo.
-echo [6/6] Creating Windows installer...
-cd /d "%~dp0desktop-app"
-call npm run dist:win
-if %errorlevel% neq 0 (
-    echo ERROR: Failed to create installer
-    echo.
-    echo This might be due to a missing icon file.
-    echo The build will continue without a custom icon.
-    pause
-)
+REM Build desktop app
+echo Building desktop app...
+cd desktop-app
+npm run dist:win
+if errorlevel 1 exit /b 1
+cd ..
 
-echo.
-echo ========================================
-echo BUILD COMPLETE!
-echo ========================================
-echo.
-echo Your installer is ready at:
-echo %~dp0desktop-app\dist\Retail CRM Setup 1.0.0.exe
-echo.
-echo You can now:
-echo 1. Test the installer on this machine
-echo 2. Share it with users
-echo.
-echo File size: Check the dist folder for details
-echo.
-pause
-
-explorer "%~dp0desktop-app\dist"
+echo Build complete!
+echo Output in: desktop-app\dist\
+dir desktop-app\dist

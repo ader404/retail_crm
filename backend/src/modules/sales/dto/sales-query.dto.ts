@@ -16,15 +16,15 @@ export class SalesQueryDto extends PaginationDto {
   customerId?: string;
 
   @IsOptional()
-  @IsEnum(['PAID', 'PARTIALLY_PAID', 'UNPAID', 'OVERDUE'])
-  paymentStatus?: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID' | 'OVERDUE';
+  @IsEnum(['PAID', 'PARTIALLY_PAID', 'UNPAID'])
+  paymentStatus?: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
 
   @IsOptional()
-  @IsEnum(['COMPLETED', 'PENDING', 'CANCELLED', 'REFUNDED'])
-  status?: 'COMPLETED' | 'PENDING' | 'CANCELLED' | 'REFUNDED';
+  @IsEnum(['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'ON_HOLD'])
+  status?: 'COMPLETED' | 'REFUNDED' | 'PARTIALLY_REFUNDED' | 'ON_HOLD';
 
   @IsOptional()
-  @IsEnum(['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_MONEY', 'CHECK', 'OTHER'])
+  @IsEnum(['CASH', 'CARD', 'BANK_TRANSFER', 'QR'])
   paymentMethod?: string;
 
   @IsOptional()

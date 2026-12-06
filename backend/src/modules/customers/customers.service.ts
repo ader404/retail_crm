@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { RecordCustomerPaymentDto } from './dto/record-customer-payment.dto';
@@ -80,11 +80,22 @@ export class CustomersService {
       },
     });
 
+    const paymentHistory = await this.prisma.customerPayment.findMany({
+      where: { customerId: id },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      include: {
+        sale: { select: { invoiceNumber: true } },
+        user: { select: { name: true } },
+      },
+    });
+
     // Calculate total purchases and profit
     const totalPurchases = customer.sales.reduce((sum, sale) => sum + Number(sale.total), 0);
     const totalProfit = customer.sales.reduce((sum, sale) => {
       const saleProfit = sale.items.reduce((itemSum, item) => {
-        return itemSum + (Number(item.sellingPrice) - Number(item.costPrice)) * item.quantity;
+        // Net the per-item discount — revenue is the discounted line total.
+        return itemSum + (Number(item.sellingPrice) - Number(item.discount ?? 0) - Number(item.costPrice)) * item.quantity;
       }, 0);
       return sum + saleProfit;
     }, 0);
@@ -101,9 +112,18 @@ export class CustomersService {
       debt: Number(customer.debt),
       totalPaid: Number(customer.totalPaid),
       createdAt: customer.createdAt,
+      paymentHistory: paymentHistory.map(p => ({
+        id: p.id,
+        amount: Number(p.amount),
+        method: p.method,
+        notes: p.notes,
+        invoiceNumber: p.sale?.invoiceNumber ?? null,
+        recordedBy: p.user?.name ?? null,
+        createdAt: p.createdAt,
+      })),
       purchases: customer.sales.map(sale => {
         const saleProfit = sale.items.reduce((sum, item) => {
-          return sum + (Number(item.sellingPrice) - Number(item.costPrice)) * item.quantity;
+          return sum + (Number(item.sellingPrice) - Number(item.discount ?? 0) - Number(item.costPrice)) * item.quantity;
         }, 0);
 
         return {
@@ -121,7 +141,8 @@ export class CustomersService {
             quantity: item.quantity,
             price: Number(item.sellingPrice),
             cost: Number(item.costPrice),
-            profit: (Number(item.sellingPrice) - Number(item.costPrice)) * item.quantity,
+            discount: Number(item.discount ?? 0),
+            profit: (Number(item.sellingPrice) - Number(item.discount ?? 0) - Number(item.costPrice)) * item.quantity,
           })),
         };
       }),
@@ -147,7 +168,11 @@ export class CustomersService {
       : {};
 
     const sales = await this.prisma.sale.findMany({
-      where: { customerId: id, ...dateFilter },
+      // Fully refunded and soft-deleted sales are excluded from the ledger:
+      // their goods were returned, so debiting the full total would overstate
+      // what the customer owes. (Partially-refunded sales keep their entries —
+      // their goods and cash are still real.)
+      where: { customerId: id, deletedAt: null, status: { not: 'REFUNDED' }, ...dateFilter },
       include: {
         payments: true,
       },
@@ -334,30 +359,38 @@ export class CustomersService {
     };
   }
 
-  async recordPayment(id: string, dto: RecordCustomerPaymentDto) {
-    const customer = await this.prisma.customer.findUniqueOrThrow({ where: { id } });
-
-    if (dto.amount > Number(customer.debt)) {
-      throw new BadRequestException('Payment amount exceeds outstanding balance');
-    }
-
-    const outstandingSales = await this.prisma.sale.findMany({
-      where: { customerId: id, amountDue: { gt: 0 } },
-      orderBy: { createdAt: 'asc' },
-    });
-
-    const outstandingLoans = await this.prisma.loan.findMany({
-      where: {
-        customerId: id,
-        type: 'CUSTOMER_LOAN',
-        status: { in: ['ACTIVE', 'OVERDUE'] },
-        amountDue: { gt: 0 },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
-
+  async recordPayment(id: string, dto: RecordCustomerPaymentDto, userId?: string) {
     return this.prisma.$transaction(async (tx) => {
+      const customer = await tx.customer.findUniqueOrThrow({ where: { id } });
+
+      if (dto.amount > Number(customer.debt)) {
+        throw new BadRequestException('Payment amount exceeds outstanding balance');
+      }
+
       let remaining = dto.amount;
+
+      // Sales WITHOUT an active linked loan — sale-linked loans are settled in the
+      // loan pass below (which also keeps the sale in sync), so allocating against
+      // both here would count the same debt twice.
+      const outstandingSales = await tx.sale.findMany({
+        where: {
+          customerId: id,
+          deletedAt: null,
+          amountDue: { gt: 0 },
+          loan: { isNot: { status: { in: ['ACTIVE', 'OVERDUE'] } } },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      const outstandingLoans = await tx.loan.findMany({
+        where: {
+          customerId: id,
+          type: 'CUSTOMER_LOAN',
+          status: { in: ['ACTIVE', 'OVERDUE'] },
+          amountDue: { gt: 0 },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
 
       // First, allocate to outstanding sales
       for (const sale of outstandingSales) {
@@ -365,21 +398,25 @@ export class CustomersService {
 
         const saleAmountDue = Number(sale.amountDue);
         const allocation = Math.min(remaining, saleAmountDue);
-        const newAmountPaid = Number(sale.amountPaid) + allocation;
         const newAmountDue = saleAmountDue - allocation;
 
         await tx.payment.create({
           data: { saleId: sale.id, method: dto.method as any, amount: allocation },
         });
 
-        await tx.sale.update({
-          where: { id: sale.id },
+        // Optimistic concurrency: only update if amountDue is unchanged
+        const updated = await tx.sale.updateMany({
+          where: { id: sale.id, amountDue: sale.amountDue },
           data: {
-            amountPaid: newAmountPaid,
+            amountPaid: { increment: allocation },
             amountDue: newAmountDue,
             paymentStatus: (newAmountDue <= 0 ? 'PAID' : 'PARTIALLY_PAID') as any,
           },
         });
+
+        if (updated.count === 0) {
+          throw new ConflictException('Customer balance was modified concurrently, please retry');
+        }
 
         remaining -= allocation;
       }
@@ -390,7 +427,6 @@ export class CustomersService {
 
         const loanAmountDue = Number(loan.amountDue);
         const allocation = Math.min(remaining, loanAmountDue);
-        const newAmountPaid = Number(loan.amountPaid) + allocation;
         const newAmountDue = loanAmountDue - allocation;
 
         // Create loan payment record
@@ -403,26 +439,68 @@ export class CustomersService {
           },
         });
 
-        // Update loan
-        await tx.loan.update({
-          where: { id: loan.id },
+        // Update loan (optimistic on amountDue)
+        const updatedLoan = await tx.loan.updateMany({
+          where: { id: loan.id, amountDue: loan.amountDue },
           data: {
-            amountPaid: newAmountPaid,
+            amountPaid: { increment: allocation },
             amountDue: newAmountDue,
             status: newAmountDue <= 0 ? 'COMPLETED' : loan.status,
           },
         });
 
+        if (updatedLoan.count === 0) {
+          throw new ConflictException('Customer balance was modified concurrently, please retry');
+        }
+
+        // Keep the sale linked to this loan in sync (mirrors LoansService.createPayment)
+        if (loan.saleId) {
+          const linkedSale = await tx.sale.findUnique({ where: { id: loan.saleId } });
+          if (linkedSale) {
+            await tx.payment.create({
+              data: { saleId: linkedSale.id, method: dto.method as any, amount: allocation },
+            });
+
+            await tx.sale.updateMany({
+              where: { id: linkedSale.id, amountDue: linkedSale.amountDue },
+              data: {
+                amountPaid: { increment: allocation },
+                amountDue: Number(linkedSale.amountDue) - allocation,
+                paymentStatus: (Number(linkedSale.amountDue) - allocation <= 0 ? 'PAID' : 'PARTIALLY_PAID') as any,
+              },
+            });
+          }
+        }
+
         remaining -= allocation;
       }
 
-      const updatedCustomer = await tx.customer.update({
-        where: { id },
+      // Guarded decrement: prevents customer.debt going negative under concurrency
+      const updatedCount = await tx.customer.updateMany({
+        where: { id, debt: { gte: dto.amount } },
         data: {
           debt: { decrement: dto.amount },
           totalPaid: { increment: dto.amount },
         },
       });
+
+      if (updatedCount.count === 0) {
+        throw new ConflictException('Customer balance was modified concurrently, please retry');
+      }
+
+      // History entry for this payment (what the customer sees as one payment,
+      // however many invoices/loans it was spread over).
+      await tx.customerPayment.create({
+        data: {
+          customerId: id,
+          userId: userId ?? null,
+          amount: dto.amount,
+          method: dto.method as any,
+          notes: dto.notes?.trim() || null,
+        },
+      });
+
+      const updatedCustomer = await tx.customer.findUniqueOrThrow({ where: { id } });
 
       return {
         id: updatedCustomer.id,

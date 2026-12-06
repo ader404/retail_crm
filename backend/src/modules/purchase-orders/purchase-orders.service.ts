@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto';
 
@@ -44,7 +44,10 @@ export class PurchaseOrdersService {
 
     const subtotal = dto.items.reduce((sum, item) => sum + item.costPrice * item.quantity, 0);
     const total = subtotal + (dto.tax || 0);
-    const amountPaid = dto.amountPaid || 0;
+    if (total <= 0) {
+      throw new BadRequestException('Purchase order total must be greater than zero');
+    }
+    const amountPaid = Math.min(dto.amountPaid ?? 0, total);
     const amountDue = total - amountPaid;
 
     let paymentStatus: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
@@ -114,14 +117,22 @@ export class PurchaseOrdersService {
   }
 
   async receive(id: string) {
-    const po = await this.prisma.purchaseOrder.findUnique({
-      where: { id },
-      include: { items: true },
-    });
-
-    if (!po) throw new NotFoundException('Purchase order not found');
-
     return this.prisma.$transaction(async (tx) => {
+      // Claim the receive atomically so two concurrent receives cannot both
+      // pass the status check and double-increment inventory.
+      const claimed = await tx.purchaseOrder.updateMany({
+        where: { id, status: { in: ['PENDING', 'PARTIAL'] } },
+        data: { status: 'RECEIVED' },
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException('Purchase order already received or cannot be modified');
+      }
+
+      const po = await tx.purchaseOrder.findUniqueOrThrow({
+        where: { id },
+        include: { items: true },
+      });
+
       // Update all items to received
       for (const item of po.items) {
         await tx.purchaseOrderItem.update({
@@ -149,10 +160,8 @@ export class PurchaseOrdersService {
         });
       }
 
-      // Update PO status
-      return tx.purchaseOrder.update({
+      return tx.purchaseOrder.findUniqueOrThrow({
         where: { id },
-        data: { status: 'RECEIVED' },
         include: {
           supplier: true,
           items: {
@@ -164,18 +173,50 @@ export class PurchaseOrdersService {
   }
 
   async cancel(id: string) {
-    const po = await this.prisma.purchaseOrder.findUnique({ where: { id } });
-    if (!po) throw new NotFoundException('Purchase order not found');
+    return this.prisma.$transaction(async (tx) => {
+      const po = await tx.purchaseOrder.findUniqueOrThrow({
+        where: { id },
+        include: { supplier: true },
+      });
+      if (po.status === 'RECEIVED') {
+        throw new BadRequestException('Cannot cancel a purchase order that has already been received');
+      }
 
-    return this.prisma.purchaseOrder.update({
-      where: { id },
-      data: { status: 'CANCELLED' },
+      const cancelled = await tx.purchaseOrder.updateMany({
+        where: { id, status: { notIn: ['RECEIVED', 'CANCELLED'] } },
+        data: { status: 'CANCELLED' },
+      });
+      if (cancelled.count === 0) {
+        throw new BadRequestException('Purchase order already received or cancelled');
+      }
+
+      // Reverse the supplier debt recorded at creation, and zero the
+      // outstanding balance: goods that will never arrive are not a liability.
+      const outstanding = Number(po.amountDue);
+      if (outstanding > 0) {
+        const debt = Number(po.supplier?.totalDebt ?? 0);
+        await tx.supplier.update({
+          where: { id: po.supplierId },
+          data: { totalDebt: Math.max(0, debt - outstanding) },
+        });
+        await tx.purchaseOrder.update({
+          where: { id },
+          data: { amountDue: 0 },
+        });
+      }
+
+      return tx.purchaseOrder.findUniqueOrThrow({ where: { id }, include: { supplier: true, items: { include: { product: true } } } });
     });
   }
 
   async updatePaymentStatus(id: string, status: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID') {
+    // Money flags only: recording cash is suppliers.createPayment's job, this
+    // endpoint just corrects the status label.
     const po = await this.prisma.purchaseOrder.findUnique({ where: { id } });
     if (!po) throw new NotFoundException('Purchase order not found');
+    if (po.status === 'CANCELLED') {
+      throw new BadRequestException('Cannot update payment status of a cancelled purchase order');
+    }
 
     return this.prisma.purchaseOrder.update({
       where: { id },

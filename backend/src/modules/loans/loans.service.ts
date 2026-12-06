@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { CreateLoanPaymentDto } from './dto/create-loan-payment.dto';
@@ -166,6 +166,16 @@ export class LoansService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // Re-read inside the transaction so concurrent payments serialize on the
+      // optimistic (where amountPaid) checks below instead of stale snapshot data.
+      const current = await tx.loan.findUniqueOrThrow({ where: { id: dto.loanId } });
+      const newAmountPaid = Number(current.amountPaid) + dto.amount;
+      const newAmountDue = Number(current.amountDue) - dto.amount;
+
+      if (newAmountDue < 0) {
+        throw new BadRequestException('Payment amount exceeds remaining balance');
+      }
+
       const payment = await tx.loanPayment.create({
         data: {
           loanId: dto.loanId,
@@ -176,29 +186,34 @@ export class LoansService {
         },
       });
 
-      const newAmountPaid = Number(loan.amountPaid) + dto.amount;
-      const newAmountDue = Number(loan.amountDue) - dto.amount;
       const isFullyPaid = newAmountDue <= 0;
 
-      const updatedLoan = await tx.loan.update({
-        where: { id: dto.loanId },
+      // Optimistic concurrency check: only update if amountPaid is unchanged
+      const updatedCount = await tx.loan.updateMany({
+        where: { id: dto.loanId, amountPaid: current.amountPaid },
         data: {
           amountPaid: newAmountPaid,
           amountDue: newAmountDue,
-          status: isFullyPaid ? 'COMPLETED' : loan.status,
+          status: isFullyPaid ? 'COMPLETED' : current.status,
         },
-        include: LOAN_INCLUDE,
       });
 
-      // Update customer or supplier debt
+      if (updatedCount.count === 0) {
+        throw new ConflictException('Loan was modified concurrently, please retry');
+      }
+
+      // Update customer or supplier debt (guarded to never go negative)
       if (loan.type === 'CUSTOMER_LOAN' && loan.customerId) {
-        await tx.customer.update({
-          where: { id: loan.customerId },
+        const debtUpdated = await tx.customer.updateMany({
+          where: { id: loan.customerId, debt: { gte: dto.amount } },
           data: {
             debt: { decrement: dto.amount },
             totalPaid: { increment: dto.amount },
           },
         });
+        if (debtUpdated.count === 0) {
+          throw new ConflictException('Customer balance was modified concurrently, please retry');
+        }
       } else if (loan.type === 'SUPPLIER_LOAN' && loan.supplierId) {
         await tx.supplier.update({
           where: { id: loan.supplierId },
@@ -210,37 +225,49 @@ export class LoansService {
       }
 
       // If this loan is linked to a sale, update the sale as well
-      if (loan.saleId && loan.sale) {
-        const newSaleAmountPaid = Number(loan.sale.amountPaid) + dto.amount;
-        const newSaleAmountDue = Number(loan.sale.amountDue) - dto.amount;
+      if (loan.saleId) {
+        const sale = await tx.sale.findUnique({ where: { id: loan.saleId } });
+        if (sale) {
+          const newSaleAmountDue = Number(sale.amountDue) - dto.amount;
 
-        await tx.sale.update({
-          where: { id: loan.saleId },
-          data: {
-            amountPaid: newSaleAmountPaid,
-            amountDue: newSaleAmountDue,
-            paymentStatus: newSaleAmountDue <= 0 ? 'PAID' : 'PARTIALLY_PAID',
-          }
-        });
+          await tx.payment.create({
+            data: {
+              saleId: loan.saleId,
+              method: dto.paymentMethod as any,
+              amount: dto.amount,
+            },
+          });
 
-        // Create Payment record for the sale
-        await tx.payment.create({
-          data: {
-            saleId: loan.saleId,
-            method: dto.paymentMethod as any,
-            amount: dto.amount,
-          }
-        });
+          await tx.sale.updateMany({
+            where: { id: sale.id, amountDue: sale.amountDue },
+            data: {
+              amountPaid: { increment: dto.amount },
+              amountDue: newSaleAmountDue,
+              paymentStatus: newSaleAmountDue <= 0 ? 'PAID' : 'PARTIALLY_PAID',
+            },
+          });
+        }
       }
+
+      const updatedLoan = await tx.loan.findUniqueOrThrow({
+        where: { id: dto.loanId },
+        include: LOAN_INCLUDE,
+      });
 
       return { payment, loan: updatedLoan };
     });
   }
 
   async updateStatus(id: string, status: 'ACTIVE' | 'COMPLETED' | 'OVERDUE' | 'CANCELLED') {
-    const loan = await this.findOne(id);
-
     return this.prisma.$transaction(async (tx) => {
+      const loan = await tx.loan.findUniqueOrThrow({ where: { id } });
+
+      // Guard the transition atomically so two concurrent status changes cannot
+      // both pass validation and double-apply debt adjustments.
+      if (loan.status === status) {
+        throw new BadRequestException(`Loan is already ${status.toLowerCase()}`);
+      }
+
       // If marking as COMPLETED, force the loan to be fully paid
       const updateData: any = { status: status as any };
       if (status === 'COMPLETED' && loan.status !== 'COMPLETED') {
@@ -256,9 +283,10 @@ export class LoansService {
               data: { debt: { decrement: remainingDebt } },
             });
           } else if (loan.type === 'SUPPLIER_LOAN' && loan.supplierId) {
+            const supplier = await tx.supplier.findUniqueOrThrow({ where: { id: loan.supplierId } });
             await tx.supplier.update({
               where: { id: loan.supplierId },
-              data: { totalDebt: { decrement: remainingDebt } },
+              data: { totalDebt: Math.max(0, Number(supplier.totalDebt) - remainingDebt) },
             });
           }
         }
@@ -276,25 +304,29 @@ export class LoansService {
         }
       }
 
-      const updatedLoan = await tx.loan.update({
-        where: { id },
-        data: updateData,
-        include: LOAN_INCLUDE,
-      });
-
       // If cancelling a loan, remove the unpaid amount from debt
       if (status === 'CANCELLED' && loan.status !== 'CANCELLED') {
         const unpaidAmount = Number(loan.amountDue);
 
-        if (loan.type === 'CUSTOMER_LOAN' && loan.customerId) {
+        if (loan.type === 'CUSTOMER_LOAN' && loan.customerId && unpaidAmount > 0) {
           await tx.customer.update({
             where: { id: loan.customerId },
             data: { debt: { decrement: unpaidAmount } },
           });
-        } else if (loan.type === 'SUPPLIER_LOAN' && loan.supplierId) {
+        } else if (loan.type === 'SUPPLIER_LOAN' && loan.supplierId && unpaidAmount > 0) {
+          const supplier = await tx.supplier.findUniqueOrThrow({ where: { id: loan.supplierId } });
           await tx.supplier.update({
             where: { id: loan.supplierId },
-            data: { totalDebt: { decrement: unpaidAmount } },
+            data: { totalDebt: Math.max(0, Number(supplier.totalDebt) - unpaidAmount) },
+          });
+        }
+
+        // The linked sale must no longer be collectible — mirror what refund does,
+        // otherwise customers.recordPayment would still allocate against it.
+        if (loan.saleId) {
+          await tx.sale.updateMany({
+            where: { id: loan.saleId, amountDue: { gt: 0 } },
+            data: { amountDue: 0 },
           });
         }
       }
@@ -303,18 +335,24 @@ export class LoansService {
       if (loan.status === 'CANCELLED' && status !== 'CANCELLED') {
         const unpaidAmount = Number(loan.amountDue);
 
-        if (loan.type === 'CUSTOMER_LOAN' && loan.customerId) {
+        if (loan.type === 'CUSTOMER_LOAN' && loan.customerId && unpaidAmount > 0) {
           await tx.customer.update({
             where: { id: loan.customerId },
             data: { debt: { increment: unpaidAmount } },
           });
-        } else if (loan.type === 'SUPPLIER_LOAN' && loan.supplierId) {
+        } else if (loan.type === 'SUPPLIER_LOAN' && loan.supplierId && unpaidAmount > 0) {
           await tx.supplier.update({
             where: { id: loan.supplierId },
             data: { totalDebt: { increment: unpaidAmount } },
           });
         }
       }
+
+      const updatedLoan = await tx.loan.update({
+        where: { id },
+        data: updateData,
+        include: LOAN_INCLUDE,
+      });
 
       return updatedLoan;
     });

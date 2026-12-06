@@ -1,14 +1,14 @@
-import { IsString, IsNumber, IsOptional, IsArray, ValidateNested, IsDateString } from 'class-validator';
+import { IsString, IsNumber, IsOptional, IsArray, ValidateNested, IsDateString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class PurchaseOrderItemDto {
   @IsString()
   productId: string;
 
-  @IsNumber()
+  @Type(() => Number) @IsNumber() @Min(1)
   quantity: number;
 
-  @IsNumber()
+  @Type(() => Number) @IsNumber() @Min(0)
   costPrice: number;
 }
 
@@ -22,11 +22,11 @@ export class CreatePurchaseOrderDto {
   items: PurchaseOrderItemDto[];
 
   @IsOptional()
-  @IsNumber()
+  @IsNumber() @Min(0)
   tax?: number;
 
   @IsOptional()
-  @IsNumber()
+  @IsNumber() @Min(0)
   amountPaid?: number;
 
   @IsOptional()

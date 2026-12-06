@@ -24,6 +24,6 @@ import { PassportModule } from '@nestjs/passport';
     RateLimitGuard,
     JwtStrategy,
   ],
-  exports: [AuthService, SessionService, JwtModule, RateLimitGuard],
+  exports: [AuthService, SessionService, JwtModule, RateLimitGuard, PasswordPolicyService],
 })
 export class AuthModule {}

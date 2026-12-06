@@ -1,32 +1,19 @@
 services:
-  postgres:
-    image: postgres:16-alpine
+  mysql:
+    image: mysql:8.0
     container_name: retail_crm_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-      POSTGRES_DB: ${DB_NAME:-retail_crm}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-changeme_in_production}
+      MYSQL_DATABASE: ${DB_NAME:-retail_crm}
+      MYSQL_USER: ${DB_USER:-retail_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-changeme_in_production}
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    container_name: retail_crm_redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -40,16 +27,13 @@ services:
     ports:
       - "3001:3001"
     environment:
-      DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-retail_crm}
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: mysql://${DB_USER:-retail_user}:${DB_PASSWORD:-changeme_in_production}@mysql:3306/${DB_NAME:-retail_crm}
       JWT_SECRET: ${JWT_SECRET:-changeme_in_production}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       PORT: 3001
       NODE_ENV: ${NODE_ENV:-development}
     depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
+      mysql:
         condition: service_healthy
     volumes:
       - ./backend/uploads:/app/uploads
@@ -68,5 +52,4 @@ services:
       - backend
 
 volumes:
-  postgres_data:
-  redis_data:
+  mysql_data:

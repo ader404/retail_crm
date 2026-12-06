@@ -1,12 +1,18 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
+// Creates or resets a SUPER_ADMIN. Credentials come from the environment so no
+// password is stored in the repository:
+//   ADMIN_EMAIL=you@shop.com ADMIN_PASSWORD='a-long-password' ts-node scripts/create-mohamed.ts
 const prisma = new PrismaClient();
 
 async function createUser() {
-  const email = 'mohamed@aderuix.com';
-  const password = '136083153';
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password || password.length < 8) {
+    throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD (at least 8 characters)');
+  }
+  const hashedPassword = await bcrypt.hash(password, 12);
 
   const user = await prisma.user.upsert({
     where: { email },
@@ -19,20 +25,14 @@ async function createUser() {
     create: {
       email,
       password: hashedPassword,
-      name: 'Mohamed',
+      name: 'Admin',
       role: 'SUPER_ADMIN',
       isActive: true,
     },
   });
 
-  console.log('✅ User created/updated in MySQL:');
-  console.log('   Email:', email);
-  console.log('   Password:', password);
-  console.log('   Role:', user.role);
-  console.log('   ID:', user.id);
-  console.log('   Active:', user.isActive);
-
+  console.log('User created/updated:', user.email, '| role:', user.role, '| id:', user.id);
   await prisma.$disconnect();
 }
 
-createUser().catch(console.error);
+createUser().catch((e) => { console.error(e.message); process.exit(1); });

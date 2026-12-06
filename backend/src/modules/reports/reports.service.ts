@@ -7,7 +7,7 @@ export class ReportsService {
 
   async salesSummary(dateFrom: string, dateTo: string) {
     const where = {
-      status: 'COMPLETED' as const,
+      status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] as Array<'COMPLETED' | 'PARTIALLY_REFUNDED'> },
       createdAt: { gte: new Date(dateFrom), lte: new Date(dateTo) },
     }
 
@@ -59,8 +59,9 @@ export class ReportsService {
 
   async topProducts(dateFrom: string, dateTo: string, limit = 10) {
     const where = {
+      refundId: null,
       sale: {
-        status: 'COMPLETED' as const,
+        status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] as Array<'COMPLETED' | 'PARTIALLY_REFUNDED'> },
         createdAt: { gte: new Date(dateFrom), lte: new Date(dateTo) },
       },
     }
@@ -92,7 +93,7 @@ export class ReportsService {
 
   async paymentMethods(dateFrom: string, dateTo: string) {
     const where = {
-      status: 'COMPLETED' as const,
+      status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] as Array<'COMPLETED' | 'PARTIALLY_REFUNDED'> },
       createdAt: { gte: new Date(dateFrom), lte: new Date(dateTo) },
     }
 
@@ -113,7 +114,7 @@ export class ReportsService {
     const [sales, expenses] = await Promise.all([
       this.prisma.sale.groupBy({
         by: ['createdAt'],
-        where: { status: 'COMPLETED', createdAt: { gte: start, lte: end } },
+        where: { status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] }, createdAt: { gte: start, lte: end } },
         _sum: { total: true },
       }),
       this.prisma.expense.groupBy({
@@ -141,6 +142,7 @@ export class ReportsService {
 
   async profitReport(dateFrom: string, dateTo: string) {
     const where = {
+      refundId: null,
       sale: {
         status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } as any,
         createdAt: { gte: new Date(dateFrom), lte: new Date(dateTo) },
@@ -174,7 +176,10 @@ export class ReportsService {
       data.quantitySold += item.quantity
       data.revenue += Number(item.total)
       data.cost += Number(item.costPrice) * item.quantity
-      data.profit += (Number(item.sellingPrice) - Number(item.costPrice)) * item.quantity
+      // Profit must net out the per-item discount: revenue above is the
+      // DISCOUNTED line total, so costing against the undiscounted selling
+      // price overstated profit (margins could even exceed 100%).
+      data.profit += (Number(item.sellingPrice) - Number(item.discount ?? 0) - Number(item.costPrice)) * item.quantity
     })
 
     // Convert to array and add margin
@@ -191,7 +196,8 @@ export class ReportsService {
 
   async outstandingReceivables() {
     const where: any = {
-      paymentStatus: { in: ['PARTIALLY_PAID', 'UNPAID'] },
+      paymentStatus: { in: ['PARTIALLY_PAID', 'UNPAID'] }, status: { not: 'REFUNDED' },
+      deletedAt: null,
     }
 
     const sales: any = await this.prisma.sale.findMany({
@@ -237,7 +243,7 @@ export class ReportsService {
   async outstandingPayables() {
     const purchaseOrders: any = await this.prisma.purchaseOrder.findMany({
       where: {
-        paymentStatus: { in: ['PARTIALLY_PAID', 'UNPAID'] },
+        paymentStatus: { in: ['PARTIALLY_PAID', 'UNPAID'] }, status: { not: 'CANCELLED' },
       },
       include: {
         supplier: { select: { id: true, companyName: true, phone: true } },
@@ -332,38 +338,38 @@ export class ReportsService {
       createdAt: { gte: new Date(dateFrom), lte: new Date(dateTo) },
     }
 
-    // Sales Revenue (Inflow)
-    const sales: any = await this.prisma.sale.findMany({
-      where: { ...where, status: 'COMPLETED' },
+    // CASH BASIS. Money in = what actually arrived; money out = what actually
+    // left. Accrual totals (full sale.total / PO.total) mix credit that has not
+    // settled and would double-count against the payment records.
+    const [salesCashAgg, standaloneLoanRepaymentsAgg, supplierPaymentsAgg, expensesAgg] = await Promise.all([
+      // Cash received from customers against sales (POS + ledger payments,
+      // including repayments recorded against sale-linked loans).
+      this.prisma.payment.aggregate({ where, _sum: { amount: true } }),
+      // Repayments of standalone customer loans (sale-linked repayments are
+      // already inside the payment sum above).
+      this.prisma.loanPayment.aggregate({
+        where: { ...where, loan: { type: 'CUSTOMER_LOAN', saleId: null } },
+        _sum: { amount: true },
+      }),
+      // All cash paid to suppliers (PO payments and standalone payments).
+      this.prisma.supplierPayment.aggregate({ where, _sum: { amount: true } }),
+      this.prisma.expense.aggregate({ where: { date: { gte: new Date(dateFrom), lte: new Date(dateTo) } }, _sum: { amount: true } }),
+    ])
+
+    const customerPayments = Number(salesCashAgg._sum.amount ?? 0)
+    const loanRepayments = Number(standaloneLoanRepaymentsAgg._sum.amount ?? 0)
+    const supplierPayments = Number(supplierPaymentsAgg._sum.amount ?? 0)
+    const expensesTotal = Number(expensesAgg._sum.amount ?? 0)
+
+    // Accrual reference (informational only — NOT part of the cash totals)
+    const completedSales: any = await this.prisma.sale.findMany({
+      where: { ...where, status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } },
       select: { total: true },
     })
-    const salesRevenue = sales.reduce((sum: number, s: any) => sum + Number(s.total), 0)
+    const salesRevenue = completedSales.reduce((sum: number, s: any) => sum + Number(s.total), 0)
 
-    // Customer Payments (Inflow) - sum of amountPaid from sales
-    const customerPayments = 0 // Simplified for now
-
-    // Loan Repayments (Inflow) - payments from CUSTOMER_LOAN type
-    const loanRepayments = 0 // Simplified for now
-
-    // Purchase Orders (Outflow)
-    const purchaseOrders: any = await this.prisma.purchaseOrder.findMany({
-      where,
-      select: { total: true },
-    })
-    const purchaseOrdersTotal = purchaseOrders.reduce((sum: number, po: any) => sum + Number(po.total), 0)
-
-    // Expenses (Outflow)
-    const expenses: any = await this.prisma.expense.findMany({
-      where,
-      select: { amount: true },
-    })
-    const expensesTotal = expenses.reduce((sum: number, e: any) => sum + Number(e.amount), 0)
-
-    // Supplier Payments (Outflow)
-    const supplierPayments = 0 // Simplified for now
-
-    const totalInflow = salesRevenue + customerPayments + loanRepayments
-    const totalOutflow = purchaseOrdersTotal + expensesTotal + supplierPayments
+    const totalInflow = customerPayments + loanRepayments
+    const totalOutflow = supplierPayments + expensesTotal
 
     return {
       totalInflow,
@@ -371,7 +377,6 @@ export class ReportsService {
       salesRevenue,
       customerPayments,
       loanRepayments,
-      purchaseOrders: purchaseOrdersTotal,
       expenses: expensesTotal,
       supplierPayments,
     }
@@ -405,11 +410,14 @@ export class ReportsService {
         },
         _sum: { amount: true },
       }),
-      // Cash inflow - loan payments received
+      // Cash inflow - loan payments received.
+      // Only STANDALONE loans: a repayment against a sale-linked loan already
+      // emits a Payment row (counted in sales inflow above), so including it
+      // here would count the same cash twice.
       this.prisma.loanPayment.aggregate({
         where: {
           createdAt: { gte: startOfDay, lte: endOfDay },
-          loan: { type: 'CUSTOMER_LOAN' },
+          loan: { type: 'CUSTOMER_LOAN', saleId: null },
         },
         _sum: { amount: true },
       }),

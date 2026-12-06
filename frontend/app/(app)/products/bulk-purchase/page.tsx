@@ -346,8 +346,8 @@ export default function BulkProductPurchasePage() {
           </Card>
         </div>
 
-        {/* Summary Card */}
-        <div className="lg:col-span-1">
+        {/* Summary Card (desktop). On mobile the sticky bar below replaces it. */}
+        <div className="lg:col-span-1 hidden lg:block">
           <Card className="sticky top-6">
             <CardHeader>
               <CardTitle>{t('bulkPurchase.summary')}</CardTitle>
@@ -390,6 +390,19 @@ export default function BulkProductPurchasePage() {
             </CardContent>
           </Card>
         </div>
+      </div>
+
+      {/* Mobile: total and submit stay on screen however many products are added */}
+      <div className="lg:hidden sticky bottom-0 -mx-6 -mb-6 mt-4 border-t bg-background p-3 flex items-center gap-3">
+        <div className="min-w-0">
+          <div className="text-xs text-muted-foreground">
+            {t('bulkPurchase.totalProducts')}: {products.length} · {t('bulkPurchase.totalItems')}: {calculateTotalItems()}
+          </div>
+          <div className="text-base font-bold">{formatCurrency(calculateTotalCost())}</div>
+        </div>
+        <Button onClick={handleSubmit} className="ml-auto" disabled={bulkPurchaseMutation.isPending}>
+          {bulkPurchaseMutation.isPending ? t('bulkPurchase.processing') : t('bulkPurchase.completePurchase')}
+        </Button>
       </div>
       </div>
       </div>

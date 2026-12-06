@@ -327,7 +327,7 @@ export default function LoansPage() {
                       <TableBody>
                         {loans.map((loan: any) => (
                           <TableRow key={loan.id}>
-                            <TableCell className="font-medium">{loan.supplier?.name}</TableCell>
+                            <TableCell className="font-medium">{loan.supplier?.companyName}</TableCell>
                             <TableCell className="font-medium">{formatCurrency(loan.principalAmount)}</TableCell>
                             <TableCell className="text-emerald-600">{formatCurrency(loan.amountPaid)}</TableCell>
                             <TableCell className="text-destructive font-medium">{formatCurrency(loan.amountDue)}</TableCell>

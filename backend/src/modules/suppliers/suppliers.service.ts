@@ -160,10 +160,18 @@ export class SuppliersService {
   }
 
   async createPayment(dto: CreateSupplierPaymentDto) {
-    const supplier = await this.prisma.supplier.findUnique({ where: { id: dto.supplierId } });
-    if (!supplier) throw new NotFoundException('Supplier not found');
-
     return this.prisma.$transaction(async (tx) => {
+      const supplier = await tx.supplier.findUniqueOrThrow({ where: { id: dto.supplierId } });
+
+      // Never pay more than the supplier is actually owed: overpayment would
+      // drive totalDebt negative and corrupt payables reporting.
+      const debt = Number(supplier.totalDebt);
+      if (dto.amount > debt) {
+        throw new BadRequestException(
+          `Payment (${dto.amount}) exceeds outstanding supplier debt (${debt})`,
+        );
+      }
+
       const payment = await tx.supplierPayment.create({
         data: {
           supplierId: dto.supplierId,
@@ -184,21 +192,23 @@ export class SuppliersService {
         },
       });
 
-      // If linked to a purchase order, update that too
+      // If linked to a purchase order, update that too — conditionally, so a
+      // concurrent payment cannot be lost.
       if (dto.purchaseOrderId) {
-        const po = await tx.purchaseOrder.findUnique({ where: { id: dto.purchaseOrderId } });
-        if (po) {
-          const newAmountPaid = Number(po.amountPaid) + dto.amount;
-          const newAmountDue = Number(po.amountDue) - dto.amount;
-          const paymentStatus = newAmountDue <= 0 ? 'PAID' : newAmountDue < Number(po.total) ? 'PARTIALLY_PAID' : 'UNPAID';
-
+        const updated = await tx.purchaseOrder.updateMany({
+          where: { id: dto.purchaseOrderId },
+          data: {
+            amountPaid: { increment: dto.amount },
+            amountDue: { decrement: dto.amount },
+          },
+        });
+        if (updated.count > 0) {
+          const po = await tx.purchaseOrder.findUniqueOrThrow({ where: { id: dto.purchaseOrderId } });
+          const newAmountDue = Number(po.amountDue);
+          const paymentStatus = newAmountDue <= 0 ? 'PAID' : 'PARTIALLY_PAID';
           await tx.purchaseOrder.update({
             where: { id: dto.purchaseOrderId },
-            data: {
-              amountPaid: newAmountPaid,
-              amountDue: newAmountDue,
-              paymentStatus: paymentStatus as any,
-            },
+            data: { paymentStatus: paymentStatus as any },
           });
         }
       }
@@ -215,11 +225,21 @@ export class SuppliersService {
       : {};
 
     const purchaseOrders = await this.prisma.purchaseOrder.findMany({
-      where: { supplierId: id, ...dateFilter },
+      // Cancelled orders are not a liability — they were never received and
+      // cancel() already reverses the supplier debt.
+      where: { supplierId: id, status: { not: 'CANCELLED' }, ...dateFilter },
       include: {
         items: { include: { product: true } },
         payments: true,
       },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    // Standalone supplier payments (not attached to a purchase order) are real
+    // cash out and must appear as credits, or the ledger cannot reconcile with
+    // the supplier's totalDebt.
+    const standalonePayments = await this.prisma.supplierPayment.findMany({
+      where: { supplierId: id, purchaseOrderId: null, ...dateFilter },
       orderBy: { createdAt: 'asc' },
     });
 
@@ -260,6 +280,20 @@ export class SuppliersService {
         });
         runningBalance -= Number(payment.amount);
       }
+    }
+
+    // Standalone payment entries
+    for (const payment of standalonePayments) {
+      ledgerEntries.push({
+        date: payment.createdAt,
+        type: 'PAYMENT',
+        reference: payment.reference || 'STANDALONE',
+        description: `Payment - ${payment.paymentMethod}`,
+        debit: 0,
+        credit: Number(payment.amount),
+        balance: runningBalance - Number(payment.amount),
+      });
+      runningBalance -= Number(payment.amount);
     }
 
     // Transform to match frontend expectations

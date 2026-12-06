@@ -14,13 +14,13 @@ export class DashboardService {
     const [todaySales, monthSales, todayExpenses, monthExpenses,
       totalCustomers, totalProducts, totalSalesCount, lowStockCount,
       customerDebt, supplierDebt] = await Promise.all([
-      this.prisma.sale.aggregate({ where: { createdAt: { gte: today }, status: 'COMPLETED' }, _sum: { total: true }, _count: true }),
-      this.prisma.sale.aggregate({ where: { createdAt: { gte: monthStart }, status: 'COMPLETED' }, _sum: { total: true }, _count: true }),
+      this.prisma.sale.aggregate({ where: { createdAt: { gte: today }, status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } }, _sum: { total: true }, _count: true }),
+      this.prisma.sale.aggregate({ where: { createdAt: { gte: monthStart }, status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } }, _sum: { total: true }, _count: true }),
       this.prisma.expense.aggregate({ where: { date: { gte: today } }, _sum: { amount: true } }),
       this.prisma.expense.aggregate({ where: { date: { gte: monthStart } }, _sum: { amount: true } }),
       this.prisma.customer.count(),
       this.prisma.product.count({ where: { isActive: true } }),
-      this.prisma.sale.count({ where: { status: 'COMPLETED' } }),
+      this.prisma.sale.count({ where: { status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } } }),
       this.prisma.inventory.count({ where: { quantity: { lte: this.prisma.inventory.fields.minStock as any } } }),
       this.prisma.customer.aggregate({ _sum: { debt: true } }),
       this.prisma.supplier.aggregate({ _sum: { totalDebt: true } }),
@@ -96,7 +96,7 @@ export class DashboardService {
       points.map(async ({ label, start, end }) => {
         const [rev, exp] = await Promise.all([
           this.prisma.sale.aggregate({
-            where: { status: 'COMPLETED', createdAt: { gte: start, lt: end } },
+            where: { status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] }, createdAt: { gte: start, lt: end } },
             _sum: { total: true },
           }),
           this.prisma.expense.aggregate({
@@ -120,7 +120,7 @@ export class DashboardService {
 
     const rows = await this.prisma.saleItem.groupBy({
       by: ['productId'],
-      where: { sale: { status: 'COMPLETED', createdAt: { gte: monthStart } } },
+      where: { refundId: null, sale: { status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] }, createdAt: { gte: monthStart } } },
       _sum: { quantity: true, total: true },
       _count: true,
       orderBy: { _sum: { total: 'desc' } },
@@ -149,13 +149,13 @@ export class DashboardService {
 
     const [data, total] = await Promise.all([
       this.prisma.sale.findMany({
-        where: { status: 'COMPLETED' },
+        where: { status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } },
         include: { customer: { select: { name: true } }, user: { select: { name: true } } },
         orderBy: { createdAt: 'desc' },
         take: limit,
         skip,
       }),
-      this.prisma.sale.count({ where: { status: 'COMPLETED' } }),
+      this.prisma.sale.count({ where: { status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } } }),
     ]);
 
     const totalPages = Math.ceil(total / limit);
@@ -204,7 +204,7 @@ export class DashboardService {
       include: {
         customer: { select: { name: true } },
         user: { select: { name: true } },
-        items: { include: { product: { select: { name: true } } } },
+        items: { where: { refundId: null }, include: { product: { select: { name: true } } } },
       },
       orderBy: { createdAt: 'desc' },
     })
@@ -212,7 +212,7 @@ export class DashboardService {
 
   async getOutstandingReceivables() {
     return this.prisma.sale.findMany({
-      where: { paymentStatus: { in: ['PARTIALLY_PAID', 'UNPAID'] } },
+      where: { paymentStatus: { in: ['PARTIALLY_PAID', 'UNPAID'] }, deletedAt: null, status: { not: 'REFUNDED' } },
       include: {
         customer: { select: { name: true } },
         user: { select: { name: true } },
@@ -223,7 +223,7 @@ export class DashboardService {
 
   async getOutstandingPayables() {
     return this.prisma.purchaseOrder.findMany({
-      where: { paymentStatus: { in: ['PARTIALLY_PAID', 'UNPAID'] } },
+      where: { paymentStatus: { in: ['PARTIALLY_PAID', 'UNPAID'] }, status: { not: 'CANCELLED' } },
       include: {
         supplier: { select: { companyName: true } },
         items: { include: { product: { select: { name: true } } } },
@@ -241,31 +241,43 @@ export class DashboardService {
       where: { ...dateFilter, status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } },
       include: {
         customer: { select: { name: true } },
-        items: { include: { product: { select: { name: true } } } },
+        // Refunded lines no longer count towards revenue, cost or profit.
+        items: { where: { refundId: null }, include: { product: { select: { name: true } } } },
       },
       orderBy: { createdAt: 'desc' },
     })
 
     const profitData = sales.map(sale => {
-      const profit = sale.items.reduce((sum, item) => {
-        const itemProfit = (Number(item.sellingPrice) - Number(item.costPrice)) * item.quantity
-        return sum + itemProfit
+      // Revenue excludes pass-through tax; the sale total already nets both the
+      // per-item and the sale-level discounts, so (total − tax) is the true
+      // net sales amount and profit is simply net sales minus COGS.
+      const revenue = Number(sale.total) - Number(sale.tax ?? 0)
+      const cost = sale.items.reduce((sum, item) => sum + Number(item.costPrice) * item.quantity, 0)
+      const itemsProfit = sale.items.reduce((sum, item) => {
+        return sum + (Number(item.sellingPrice) - Number(item.discount ?? 0) - Number(item.costPrice)) * item.quantity
       }, 0)
+      // Sale-level discount on top of per-item discounts (0 when none).
+      const discountAdjustment = sale.items.reduce((sum, item) => {
+        return sum + (Number(item.sellingPrice) - Number(item.discount ?? 0)) * item.quantity
+      }, 0) - revenue
 
       return {
         saleId: sale.id,
         invoiceNumber: sale.invoiceNumber,
         customer: sale.customer?.name ?? 'Walk-in',
         date: sale.createdAt,
-        revenue: Number(sale.total),
-        cost: sale.items.reduce((sum, item) => sum + Number(item.costPrice) * item.quantity, 0),
-        profit,
+        revenue,
+        cost,
+        itemsProfit,
+        discountAdjustment,
+        profit: revenue - cost,
         items: sale.items.map(item => ({
           productName: item.product.name,
           quantity: item.quantity,
           costPrice: Number(item.costPrice),
           sellingPrice: Number(item.sellingPrice),
-          profit: (Number(item.sellingPrice) - Number(item.costPrice)) * item.quantity,
+          discount: Number(item.discount ?? 0),
+          profit: (Number(item.sellingPrice) - Number(item.discount ?? 0) - Number(item.costPrice)) * item.quantity,
         })),
       }
     })

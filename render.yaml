@@ -8,6 +8,7 @@ services:
   - type: web
     name: retail-crm-api
     runtime: node
+    region: frankfurt
     plan: free
     buildCommand: npm install --include=dev --workspace=backend && npm run build:cloud --workspace=backend
     startCommand: npm run start:cloud --workspace=backend
@@ -37,6 +38,7 @@ services:
   - type: web
     name: retail-crm-web
     runtime: node
+    region: frankfurt
     plan: free
     buildCommand: npm install --include=dev --workspace=frontend && npm run build --workspace=frontend
     startCommand: npm run start --workspace=frontend

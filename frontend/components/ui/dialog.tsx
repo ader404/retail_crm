@@ -81,7 +81,7 @@ DialogFooter.displayName = 'DialogFooter'
 // Action bar that stays pinned to the bottom edge of a long, scrolling dialog,
 // so Save / Refund / Cancel are reachable on a phone without scrolling down.
 // It cancels the dialog's own padding so it spans the full width.
-const DialogStickyActions = ({ className, ...props }: React.HTMLAttributes[HTMLDivElement]) => (
+const DialogStickyActions = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
       'sticky bottom-0 z-10 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 flex gap-2 border-t bg-background px-4 py-3 sm:px-6',

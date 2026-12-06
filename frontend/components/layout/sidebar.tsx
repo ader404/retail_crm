@@ -71,12 +71,12 @@ export function Sidebar() {
       {/* Sidebar */}
       <aside
         className={cn(
-          'flex h-screen flex-col border-r border-sidebar-border bg-sidebar transition-all duration-200',
+          'flex h-screen flex-col border-r rtl:border-r-0 rtl:border-l border-sidebar-border bg-sidebar transition-all duration-200',
           // Desktop
           'hidden lg:flex',
           isCollapsed ? 'lg:w-16' : 'lg:w-60',
           // Mobile
-          'lg:relative fixed inset-y-0 left-0 z-50',
+          'lg:relative fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 z-50',
           isMobileOpen ? 'flex w-60' : 'hidden lg:flex',
         )}
       >
@@ -91,7 +91,7 @@ export function Sidebar() {
         {/* Mobile close button */}
         <button
           onClick={closeMobile}
-          className="ml-auto lg:hidden text-muted-foreground hover:text-foreground"
+          className="ml-auto rtl:ml-0 rtl:mr-auto lg:hidden text-muted-foreground hover:text-foreground"
         >
           <X className="h-5 w-5" />
         </button>

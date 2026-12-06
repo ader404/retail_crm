@@ -19,7 +19,13 @@ if (process.env.RENDER !== 'true' && !process.argv.includes('--force')) {
 
 const file = path.join(__dirname, '..', 'prisma', 'schema.prisma')
 const source = fs.readFileSync(file, 'utf8')
-const result = source.replace(/(datasource\s+db\s*\{[^}]*?provider\s*=\s*)"mysql"/, '$1"postgresql"')
+let result = source.replace(/(datasource\s+db\s*\{[^}]*?provider\s*=\s*)"mysql"/, '$1"postgresql"')
+
+// MySQL lets an index share its name with a foreign key (e.g. products_brandId_fkey).
+// PostgreSQL keeps indexes and constraints in one namespace, so Prisma rejects the
+// duplicate names. Dropping the custom index name makes Prisma pick a unique default.
+// The hosted database is created fresh, so nothing depends on the old names.
+result = result.replace(/(@@index\(\[[^\]]*\]),\s*map:\s*"[^"]*_fkey"\s*\)/g, '$1)')
 
 if (result === source) {
   console.log('use-postgres: schema already uses postgresql')

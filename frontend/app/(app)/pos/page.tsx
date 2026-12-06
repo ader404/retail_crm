@@ -170,11 +170,17 @@ export default function POSPage() {
 async function handleBarcode(code: string) {
     const trimmed = code.trim()
     if (!trimmed) return
-    if (/^\d{15}$/.test(trimmed)) {
+    if (/^\d{4,15}$/.test(trimmed)) {
       try {
-        const { data: devices } = await api.get(`/imei/search?q=${encodeURIComponent(trimmed)}`)
-        if (devices && Array.isArray(devices) && devices.length > 0) {
-          const available = devices.find((d: any) => d.status === 'AVAILABLE')
+        const { data: found } = await api.get(`/imei/search?q=${encodeURIComponent(trimmed)}`)
+        const devices = Array.isArray(found) ? found.filter((d: any) => String(d.imei).endsWith(trimmed)) : []
+        if (devices.length > 0) {
+          const availableList = devices.filter((d: any) => d.status === 'AVAILABLE')
+          if (availableList.length > 1) {
+            toast.error(`${availableList.length} devices end with ${trimmed} — type more digits`)
+            return
+          }
+          const available = availableList[0]
           if (available) {
             const product = products.find((p: any) => p.id === available.productId)
             if (product) {
@@ -209,13 +215,21 @@ async function handleBarcode(code: string) {
 
   async function handleImeiLookup() {
     const imei = imeiInput.trim()
-    if (!imei || imei.length !== 15) { toast.error(t('imeiDialog.invalidImei')); return }
+    // Full IMEI (15 digits) or just the last 4+ digits
+    if (!/^\d{4,15}$/.test(imei)) { toast.error('Enter the full IMEI or at least the last 4 digits'); return }
     try {
-      const result = await api.get(`/imei/search?q=${imei}`)
-      const devices = result.data
-      if (!devices || devices.length === 0) { toast.error(t('imeiDialog.deviceNotFound')); return }
-      const available = devices.find((d: any) => d.status === 'AVAILABLE')
-      if (!available) { toast.error(t('imeiDialog.alreadySold')); return }
+      const result = await api.get(`/imei/search?q=${encodeURIComponent(imei)}`)
+      const all = result.data
+      // A partial entry means the END of the IMEI; a full one must match exactly
+      const devices = (all || []).filter((d: any) => String(d.imei).endsWith(imei))
+      if (devices.length === 0) { toast.error(t('imeiDialog.deviceNotFound')); return }
+      const availableList = devices.filter((d: any) => d.status === 'AVAILABLE')
+      if (availableList.length === 0) { toast.error(t('imeiDialog.alreadySold')); return }
+      if (availableList.length > 1) {
+        toast.error(`${availableList.length} devices end with ${imei} — type more digits`)
+        return
+      }
+      const available = availableList[0]
       const product = products.find((p: any) => p.id === available.productId)
       if (!product) { toast.error(t('imeiDialog.productNotFound')); return }
       addToCart(product, available.id, available.imei)
@@ -448,7 +462,7 @@ async function handleBarcode(code: string) {
             <div className="relative">
               <ScanBarcode className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Scan or Enter IMEI..."
+                placeholder="IMEI or last 4 digits..."
                 className="pl-9 h-9 font-mono text-xs"
                 value={imeiInput}
                 onChange={(e) => setImeiInput(e.target.value)}

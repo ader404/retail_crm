@@ -4,7 +4,8 @@ import { Prisma } from '@prisma/client';
 import { CreateProductDto } from './dto/create-product.dto';
 import { CreateCategoryDto, CreateBrandDto } from './dto/create-category.dto';
 import { BulkProductPurchaseDto } from './dto/bulk-product-purchase.dto';
-import { PaginationDto, PaginatedResult } from '../../common/dto/pagination.dto';
+import { PaginatedResult } from '../../common/dto/pagination.dto';
+import { ProductsQueryDto } from './dto/products-query.dto';
 
 const PRODUCT_INCLUDE: Prisma.ProductInclude = {
   category: true,
@@ -34,35 +35,50 @@ function withImageUrl<T extends { id: string; image?: { id: string } | null }>(p
 export class ProductsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(paginationDto?: PaginationDto): Promise<PaginatedResult<any>> {
+  async findAll(paginationDto?: ProductsQueryDto): Promise<PaginatedResult<any>> {
     const page = paginationDto?.page || 1;
     const limit = paginationDto?.limit || 20;
     const search = paginationDto?.search || '';
-    const sortBy = paginationDto?.sortBy || 'createdAt';
-    const sortOrder = paginationDto?.sortOrder || 'desc';
+    const sortOrder = paginationDto?.sortOrder === 'asc' ? 'asc' : 'desc';
+    const SORTABLE = ['name', 'sku', 'costPrice', 'sellingPrice', 'createdAt', 'updatedAt'];
+    const sortBy = paginationDto?.sortBy;
 
     const skip = (page - 1) * limit;
 
-    const where = search
-      ? {
-          isActive: true,
-          OR: [
-            { name: { contains: search } },
-            { sku: { contains: search } },
-            { barcode: { contains: search } },
-            ...(/^\d+$/.test(search)
-              ? [{ imeiDevices: { some: { imei: { contains: search } } } }]
-              : []),
-          ],
-        }
-      : { isActive: true };
+    const and: Prisma.ProductWhereInput[] = [];
+    if (search) {
+      and.push({
+        OR: [
+          { name: { contains: search } },
+          { sku: { contains: search } },
+          { barcode: { contains: search } },
+          ...(/^\d+$/.test(search)
+            ? [{ imeiDevices: { some: { imei: { contains: search } } } }]
+            : []),
+        ],
+      });
+    }
+    if (paginationDto?.categoryId) and.push({ categoryId: paginationDto.categoryId });
+    if (paginationDto?.brandId) {
+      and.push({ brandId: paginationDto.brandId === 'none' ? null : paginationDto.brandId });
+    }
+    if (paginationDto?.imei) and.push({ trackImei: paginationDto.imei === 'imei' });
+    if (paginationDto?.ids) {
+      and.push({ id: { in: paginationDto.ids.split(',').filter(Boolean) } });
+    }
+
+    const where: Prisma.ProductWhereInput = { isActive: true, ...(and.length ? { AND: and } : {}) };
+
+    let orderBy: Prisma.ProductOrderByWithRelationInput = { createdAt: sortOrder };
+    if (sortBy === 'stock') orderBy = { inventory: { quantity: sortOrder } };
+    else if (sortBy && SORTABLE.includes(sortBy)) orderBy = { [sortBy]: sortOrder };
 
     const [data, total] = await Promise.all([
       this.prisma.product.findMany({
         where,
         skip,
         take: limit,
-        orderBy: { [sortBy]: sortOrder },
+        orderBy,
         include: PRODUCT_INCLUDE,
       }),
       this.prisma.product.count({ where }),

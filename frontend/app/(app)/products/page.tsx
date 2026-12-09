@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Switch } from '@/components/ui/switch'
 import { BarcodeScannerDialog } from '@/components/barcode/barcode-scanner-dialog'
 import { AuthImage } from '@/components/ui/auth-image'
+import { Pagination } from '@/components/ui/pagination'
 import { compressImage } from '@/lib/image-compress'
 import api from '@/lib/api'
 import { formatCurrency } from '@/lib/utils'
@@ -101,16 +102,39 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     enabled: imeiSearch.length >= 3,
 })
 
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => clearTimeout(id)
+  }, [search])
+
+  const imeiIdsParam = imeiSearchResults.length > 0
+    ? Array.from(new Set(imeiSearchResults.map((d: any) => d.productId))).join(',')
+    : ''
+
+  // Back to page 1 whenever the filters, sort or page size change
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch, filterCategory, filterBrand, filterImei, sortKey, sortDir, pageSize, imeiIdsParam])
+
   const { data: productsData, isLoading } = useQuery<any>({
-    queryKey: ['products-all'],
-    queryFn: () => api.get('/products?limit=100').then((r) => {
-      console.log('Products API response:', r.data)
-      return r.data
-    }),
+    queryKey: ['products-all', page, pageSize, debouncedSearch, filterCategory, filterBrand, filterImei, sortKey, sortDir, imeiIdsParam],
+    queryFn: () => {
+      const params: Record<string, any> = { page, limit: pageSize }
+      if (debouncedSearch) params.search = debouncedSearch
+      if (filterCategory !== 'all') params.categoryId = filterCategory
+      if (filterBrand !== 'all') params.brandId = filterBrand
+      if (filterImei !== 'all') params.imei = filterImei
+      if (sortKey) { params.sortBy = sortKey; params.sortOrder = sortDir }
+      if (imeiIdsParam) params.ids = imeiIdsParam
+      return api.get('/products', { params }).then((r) => r.data)
+    },
+    placeholderData: (prev: any) => prev,
   })
   const products = productsData?.data || []
-  console.log('productsData:', productsData)
-  console.log('products array:', products)
+  const meta = productsData?.meta
 
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ['categories'],
@@ -296,27 +320,11 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
   }
 
   const imeiProductIds = imeiSearchResults.map((d: any) => d.productId)
-  const filtered = products.filter((p: any) => {
-    if (imeiSearchResults.length > 0 && !imeiProductIds.includes(p.id)) return false
-    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase())
-    const matchCat = filterCategory === 'all' || p.category.id === filterCategory
-    const matchBrand = filterBrand === 'all' || (p.brand?.id ?? 'none') === filterBrand
-    const matchStatus = filterStatus === 'all' || (filterStatus === 'active' ? p.isActive : !p.isActive)
-    const matchImei = filterImei === 'all' || (filterImei === 'imei' ? p.trackImei : !p.trackImei)
-    return matchSearch && matchCat && matchBrand && matchStatus && matchImei
-  })
-
-  if (sortKey) {
-    filtered.sort((a: any, b: any) => {
-      let av: any, bv: any
-      if (sortKey === 'stock') { av = a.inventory?.quantity ?? 0; bv = b.inventory?.quantity ?? 0 }
-      else { av = a[sortKey]; bv = b[sortKey] }
-      if (typeof av === 'string') { av = av.toLowerCase(); bv = bv.toLowerCase() }
-      if (av < bv) return sortDir === 'asc' ? -1 : 1
-      if (av > bv) return sortDir === 'asc' ? 1 : -1
-      return 0
-    })
-  }
+  // Search, category, brand, IMEI filter and sorting are applied by the API.
+  // Only the status filter stays client-side (the API returns active products only).
+  const filtered = products.filter((p: any) =>
+    filterStatus === 'all' || (filterStatus === 'active' ? p.isActive : !p.isActive),
+  )
 
   function openCreate() { setEditing(null); setForm(defaultForm); setPendingImage(null); setDialogOpen(true); setImeiProductId(null); setImeiInput('') }
   function openEdit(p: Product) {
@@ -656,6 +664,26 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                   ))}
                 </TableBody>
               </Table>
+              {meta && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-t px-4 py-2">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <span>Rows per page</span>
+                    <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
+                      <SelectTrigger className="h-8 w-[80px] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {[10, 25, 50, 100].map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Pagination
+                    currentPage={meta.page}
+                    totalPages={Math.max(1, meta.totalPages)}
+                    onPageChange={(p) => setPage(Math.min(Math.max(1, p), Math.max(1, meta.totalPages)))}
+                    total={meta.total}
+                    showing={products.length}
+                  />
+                </div>
+              )}
             </div>
           </>
         )}

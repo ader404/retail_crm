@@ -8,7 +8,7 @@ import { ProductsService } from './products.service'
 import { CreateProductDto } from './dto/create-product.dto'
 import { CreateCategoryDto, CreateBrandDto } from './dto/create-category.dto'
 import { BulkProductPurchaseDto } from './dto/bulk-product-purchase.dto'
-import { PaginationDto } from '../../common/dto/pagination.dto'
+import { ProductsQueryDto } from './dto/products-query.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator'
@@ -56,8 +56,8 @@ export class ProductsController {
 
   @Get()
   @Permissions('products.view')
-  findAll(@Query() paginationDto: PaginationDto) {
-    return this.productsService.findAll(paginationDto);
+  findAll(@Query() query: ProductsQueryDto) {
+    return this.productsService.findAll(query);
   }
 
   @Get('categories')

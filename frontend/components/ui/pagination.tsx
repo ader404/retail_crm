@@ -8,6 +8,12 @@ interface PaginationProps {
   onPageChange: (page: number) => void;
   total?: number;
   showing?: number;
+  // Optional translated text. Defaults keep the English text other pages rely on.
+  labels?: {
+    previous?: string;
+    next?: string;
+    summary?: string;
+  };
 }
 
 export function Pagination({
@@ -16,7 +22,10 @@ export function Pagination({
   onPageChange,
   total,
   showing,
+  labels,
 }: PaginationProps) {
+  const previousLabel = labels?.previous ?? 'Previous';
+  const nextLabel = labels?.next ?? 'Next';
   const pages = [];
   const maxVisible = 5;
 
@@ -40,21 +49,23 @@ export function Pagination({
           disabled={currentPage === 1}
           className="relative inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Previous
+          {previousLabel}
         </button>
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
           className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Next
+          {nextLabel}
         </button>
       </div>
 
       <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
         <div>
           <p className="text-sm text-gray-700 dark:text-gray-300">
-            {total !== undefined && showing !== undefined ? (
+            {labels?.summary ? (
+              labels.summary
+            ) : total !== undefined && showing !== undefined ? (
               <>
                 Showing <span className="font-medium">{showing}</span> of{' '}
                 <span className="font-medium">{total}</span> results
@@ -79,7 +90,7 @@ export function Pagination({
               disabled={currentPage === 1}
               className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span className="sr-only">Previous</span>
+              <span className="sr-only">{previousLabel}</span>
               <ChevronLeft className="h-5 w-5" />
             </button>
 
@@ -138,7 +149,7 @@ export function Pagination({
               disabled={currentPage === totalPages}
               className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span className="sr-only">Next</span>
+              <span className="sr-only">{nextLabel}</span>
               <ChevronRight className="h-5 w-5" />
             </button>
           </nav>

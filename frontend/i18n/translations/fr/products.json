@@ -7,6 +7,11 @@
   },
   "list": {
     "searchPlaceholder": "Rechercher par nom ou SKU...",
+    "rowsPerPage": "Lignes par page",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "showingOf": "Affichage de {showing} sur {total} résultats",
+    "pageOf": "Page {page} sur {totalPages}",
     "allCategories": "Toutes les catégories",
     "bulkPurchase": "Achat en gros",
     "scanBarcodePlaceholder": "Scanner un code-barres...",

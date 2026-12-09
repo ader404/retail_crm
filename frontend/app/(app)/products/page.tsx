@@ -667,7 +667,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
               {meta && (
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-t px-4 py-2">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <span>Rows per page</span>
+                    <span>{t('list.rowsPerPage')}</span>
                     <Select value={String(pageSize)} onValueChange={(v) => setPageSize(Number(v))}>
                       <SelectTrigger className="h-8 w-[80px] text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -681,6 +681,11 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                     onPageChange={(p) => setPage(Math.min(Math.max(1, p), Math.max(1, meta.totalPages)))}
                     total={meta.total}
                     showing={products.length}
+                    labels={{
+                      previous: t('list.previous'),
+                      next: t('list.next'),
+                      summary: t('list.showingOf', { showing: products.length, total: meta.total }),
+                    }}
                   />
                 </div>
               )}

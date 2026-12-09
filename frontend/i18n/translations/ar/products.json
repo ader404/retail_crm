@@ -7,6 +7,11 @@
   },
   "list": {
     "searchPlaceholder": "البحث بالاسم أو رمز SKU...",
+    "rowsPerPage": "عدد الصفوف في الصفحة",
+    "previous": "السابق",
+    "next": "التالي",
+    "showingOf": "عرض {showing} من أصل {total} نتيجة",
+    "pageOf": "صفحة {page} من {totalPages}",
     "allCategories": "جميع الفئات",
     "bulkPurchase": "شراء بالجملة",
     "scanBarcodePlaceholder": "مسح الرمز الشريطي...",

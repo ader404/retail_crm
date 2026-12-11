@@ -334,7 +334,7 @@ export default function SalesPage() {
                        <SelectValue placeholder={t('table.customer')} />
                      </SelectTrigger>
                      <SelectContent>
-                       <SelectItem value="ALL">{tCommon('all')}</SelectItem>
+                       <SelectItem value="ALL">{t('table.customer')}</SelectItem>
                        {customers.map((c: any) => (
                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                        ))}
@@ -347,7 +347,7 @@ export default function SalesPage() {
                        <SelectValue placeholder={t('table.cashier')} />
                      </SelectTrigger>
                      <SelectContent>
-                       <SelectItem value="ALL">{tCommon('all')}</SelectItem>
+                       <SelectItem value="ALL">{t('table.cashier')}</SelectItem>
                        {users.map((u: any) => (
                          <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
                        ))}
@@ -360,7 +360,7 @@ export default function SalesPage() {
                        <SelectValue placeholder={t('table.method')} />
                      </SelectTrigger>
                      <SelectContent>
-                       <SelectItem value="ALL">{tCommon('all')}</SelectItem>
+                       <SelectItem value="ALL">{t('table.method')}</SelectItem>
                        <SelectItem value="CASH">{PM_LABELS.CASH}</SelectItem>
                        <SelectItem value="CARD">{PM_LABELS.CARD}</SelectItem>
                        <SelectItem value="BANK_TRANSFER">{PM_LABELS.BANK_TRANSFER}</SelectItem>
@@ -375,7 +375,7 @@ export default function SalesPage() {
                        <SelectValue placeholder={t('table.payment')} />
                      </SelectTrigger>
                      <SelectContent>
-                       <SelectItem value="ALL">{tCommon('all')}</SelectItem>
+                       <SelectItem value="ALL">{t('table.payment')}</SelectItem>
                        <SelectItem value="PAID">{t('paymentStatuses.PAID')}</SelectItem>
                        <SelectItem value="PARTIALLY_PAID">{t('paymentStatuses.PARTIALLY_PAID')}</SelectItem>
                        <SelectItem value="UNPAID">{t('paymentStatuses.UNPAID')}</SelectItem>
@@ -388,7 +388,7 @@ export default function SalesPage() {
                        <SelectValue placeholder={t('table.status')} />
                      </SelectTrigger>
                      <SelectContent>
-                       <SelectItem value="ALL">{tCommon('all')}</SelectItem>
+                       <SelectItem value="ALL">{t('table.status')}</SelectItem>
                        <SelectItem value="COMPLETED">{t('statuses.COMPLETED')}</SelectItem>
                        <SelectItem value="PENDING">{t('statuses.PENDING')}</SelectItem>
                        <SelectItem value="REFUNDED">{t('statuses.REFUNDED')}</SelectItem>

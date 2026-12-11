@@ -102,24 +102,48 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
   function handlePrint() {
     const node = receiptRef.current
     if (!node) return
-    const width = format === 'a5' ? 600 : 400
-    const printWindow = window.open('', '_blank', `width=${width},height=600`)
+    const width = format === 'a5' ? 700 : 420
+    const printWindow = window.open('', '_blank', `width=${width},height=700`)
     if (!printWindow) { toast.error(translations.popupsBlocked); return }
-    printWindow.document.write(`
-      <html>
+
+    // Copy the app's stylesheets so Tailwind classes render the same as on screen
+    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((el) => {
+        if (el instanceof HTMLLinkElement) return `<link rel="stylesheet" href="${el.href}">`
+        return el.outerHTML
+      })
+      .join('\n')
+    const pageSize = format === 'a5' ? 'A5' : '80mm auto'
+    const dir = document.documentElement.dir || 'ltr'
+
+    printWindow.document.write(`<!DOCTYPE html>
+      <html dir="${dir}">
         <head>
+          <meta charset="utf-8">
           <title>${sale?.invoiceNumber ?? 'Receipt'}</title>
+          ${styles}
           <style>
-            @media print { @page { margin: 0; } body { margin: 0; } }
-            body { font-family: ui-monospace, monospace; }
+            @page { size: ${pageSize}; margin: 4mm; }
+            html, body { margin: 0; padding: 0; background: #fff; }
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            body > div { margin: 0 auto; }
           </style>
         </head>
         <body>${node.outerHTML}</body>
-      </html>
-    `)
+      </html>`)
     printWindow.document.close()
-    printWindow.focus()
-    setTimeout(() => { printWindow.print(); printWindow.close() }, 250)
+
+    let printed = false
+    const doPrint = () => {
+      if (printed) return
+      printed = true
+      printWindow.focus()
+      printWindow.print()
+    }
+    printWindow.addEventListener('afterprint', () => printWindow.close())
+    // Wait for stylesheets and images before printing
+    printWindow.addEventListener('load', () => setTimeout(doPrint, 300))
+    setTimeout(doPrint, 2000)
   }
 
   async function generatePdfBlob(): Promise<Blob | null> {
@@ -127,10 +151,46 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
     if (!node) return null
     const { default: html2canvas } = await import('html2canvas')
     const { jsPDF } = await import('jspdf')
-    const canvas = await html2canvas(node, { scale: 2, backgroundColor: '#ffffff' })
+    // Render an unclipped copy outside the dialog's scroll container
+    const holder = document.createElement('div')
+    holder.style.cssText = 'position:fixed;left:-10000px;top:0;background:#fff;overflow:visible;height:auto;'
+    const clone = node.cloneNode(true) as HTMLElement
+    clone.style.margin = '0'
+    holder.appendChild(clone)
+    document.body.appendChild(holder)
+    const render = (skipImages: boolean) =>
+      html2canvas(clone, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        useCORS: true,
+        logging: false,
+        imageTimeout: 4000,
+        width: clone.scrollWidth,
+        height: clone.scrollHeight,
+        windowWidth: clone.scrollWidth + 50,
+        windowHeight: clone.scrollHeight + 50,
+        scrollX: 0,
+        scrollY: 0,
+        ignoreElements: (el) => skipImages && el.tagName === 'IMG',
+      })
+    const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+      Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))])
+    let canvas: HTMLCanvasElement
+    try {
+      try {
+        canvas = await withTimeout(render(false), 8000)
+      } catch {
+        // Logo likely blocked by CORS; retry without images
+        canvas = await withTimeout(render(true), 8000)
+      }
+    } finally {
+      holder.remove()
+    }
     const imgData = canvas.toDataURL('image/png')
-    const pdf = new jsPDF({ unit: 'px', format: [canvas.width / 2, canvas.height / 2] })
-    pdf.addImage(imgData, 'PNG', 0, 0, canvas.width / 2, canvas.height / 2)
+    const w = canvas.width / 2
+    const h = canvas.height / 2
+    const pdf = new jsPDF({ unit: 'px', format: [w, h], orientation: w > h ? 'landscape' : 'portrait' })
+    pdf.addImage(imgData, 'PNG', 0, 0, w, h)
     return pdf.output('blob')
   }
 
@@ -143,8 +203,10 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
       const a = document.createElement('a')
       a.href = url
       a.download = `receipt-${sale?.invoiceNumber ?? 'sale'}.pdf`
+      document.body.appendChild(a)
       a.click()
-      URL.revokeObjectURL(url)
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch {
       toast.error(translations.pdfFailed)
     } finally {

@@ -9,6 +9,7 @@
     "description": "يظهر على الإيصالات المطبوعة والمشتركة",
     "logo": "شعار الشركة",
     "uploading": "جاري الرفع...",
+    "removeLogo": "إزالة الشعار",
     "companyName": "اسم الشركة",
     "currency": "العملة",
     "currencyPlaceholder": "USD",

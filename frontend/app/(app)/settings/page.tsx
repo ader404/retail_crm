@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Building2, Image as ImageIcon, Languages, ShieldCheck, AlertCircle, Clock } from 'lucide-react'
+import { Building2, Image as ImageIcon, Languages, ShieldCheck, AlertCircle, Clock, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslations } from 'next-intl'
 import { useLocale } from '@/components/providers/locale-provider'
@@ -148,6 +148,11 @@ export default function SettingsPage() {
                     disabled={logoUploading}
                     onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadLogoMutation.mutate(file) }}
                   />
+                  {settingsForm.logoUrl && (
+                    <Button type="button" variant="outline" size="sm" disabled={logoUploading} onClick={() => sf('logoUrl', '')}>
+                      <Trash2 className="h-3.5 w-3.5 mr-2" />{t('company.removeLogo')}
+                    </Button>
+                  )}
                   {logoUploading && <p className="text-xs text-muted-foreground">{t('company.uploading')}</p>}
                   <p className="text-xs text-muted-foreground">Recommended: Square image (e.g., 512x512px) for best results</p>
                 </div>

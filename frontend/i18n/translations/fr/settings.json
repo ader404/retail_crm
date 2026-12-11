@@ -9,6 +9,7 @@
     "description": "Affiché sur les reçus imprimés et partagés",
     "logo": "Logo de l'Entreprise",
     "uploading": "Téléchargement...",
+    "removeLogo": "Supprimer le logo",
     "companyName": "Nom de l'Entreprise",
     "currency": "Devise",
     "currencyPlaceholder": "USD",

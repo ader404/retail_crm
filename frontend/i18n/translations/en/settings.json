@@ -10,6 +10,7 @@
     "description": "Shown on printed and shared receipts",
     "logo": "Company Logo",
     "uploading": "Uploading...",
+    "removeLogo": "Remove logo",
     "companyName": "Company Name",
     "currency": "Currency",
     "currencyPlaceholder": "USD",

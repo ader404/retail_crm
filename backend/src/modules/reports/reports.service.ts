@@ -11,8 +11,8 @@ export class ReportsService {
       createdAt: { gte: new Date(dateFrom), lte: new Date(dateTo) },
     }
 
-    const [agg, byDay] = await Promise.all([
-      this.prisma.sale.aggregate({ where, _count: true, _sum: { total: true, discount: true }, _avg: { total: true } }),
+    const [agg, byDay, soldItems] = await Promise.all([
+      this.prisma.sale.aggregate({ where, _count: true, _sum: { total: true, discount: true, tax: true }, _avg: { total: true } }),
       this.prisma.sale.groupBy({
         by: ['createdAt'],
         where,
@@ -20,7 +20,15 @@ export class ReportsService {
         _count: true,
         orderBy: { createdAt: 'asc' },
       }),
+      // Cost of goods sold uses the cost price stored on each sale line at the
+      // time of sale, so later cost changes never rewrite past profit.
+      // Lines covered by an active refund are excluded.
+      this.prisma.saleItem.findMany({
+        where: { refundId: null, sale: where },
+        select: { costPrice: true, quantity: true },
+      }),
     ])
+    const totalCost = soldItems.reduce((sum, i) => sum + Number(i.costPrice) * i.quantity, 0)
 
     // Group by day (YYYY-MM-DD)
     const dayMap: Record<string, { date: string; revenue: number; count: number }> = {}
@@ -36,6 +44,8 @@ export class ReportsService {
       totalSales: agg._count,
       avgSaleValue: Number(agg._avg.total ?? 0),
       totalDiscount: Number(agg._sum.discount ?? 0),
+      totalTax: Number(agg._sum.tax ?? 0),
+      totalCost,
       byDay: Object.values(dayMap),
     }
   }

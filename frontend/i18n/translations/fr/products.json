@@ -50,6 +50,7 @@
     "brandCreated": "Marque créée",
     "cannotDeleteBrand": "Impossible de supprimer — des produits utilisent cette marque",
     "stockUpdated": "Stock mis à jour",
+    "costBelowSelling": "Le prix coûtant doit être inférieur au prix de vente",
     "failedUpdateStock": "Échec de la mise à jour du stock",
     "imageUploadFailed": "Échec du téléchargement de l'image",
     "barcodeNotLinked": "Le code-barres {barcode} n'est pas encore associé à un produit — remplissez les détails pour l'ajouter",

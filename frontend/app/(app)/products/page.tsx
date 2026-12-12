@@ -163,7 +163,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     mutationFn: (data: any) => api.post('/products', data),
     onSuccess: async (res, variables: any) => {
       await uploadPendingImageIfAny(res.data.id)
-      queryClient.invalidateQueries({ queryKey: ['products-all'] })
+      queryClient.invalidateQueries({ queryKey: ['products-all'] }); queryClient.invalidateQueries({ queryKey: ['pos-products'] })
       toast.success(t('toasts.productCreated'))
       if (variables.trackImei) {
         setImeiProductId(res.data.id)
@@ -177,13 +177,13 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     mutationFn: ({ id, data }: { id: string; data: any }) => api.patch(`/products/${id}`, data),
     onSuccess: async (res) => {
       await uploadPendingImageIfAny(res.data.id)
-      queryClient.invalidateQueries({ queryKey: ['products-all'] }); toast.success(t('toasts.productUpdated')); closeDialog()
+      queryClient.invalidateQueries({ queryKey: ['products-all'] }); queryClient.invalidateQueries({ queryKey: ['pos-products'] }); toast.success(t('toasts.productUpdated')); closeDialog()
     },
     onError: (e: any) => toast.error(e.response?.data?.message ?? t('toasts.failed')),
   })
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/products/${id}`),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['products-all'] }); toast.success(t('toasts.productDeactivated')) },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['products-all'] }); queryClient.invalidateQueries({ queryKey: ['pos-products'] }); toast.success(t('toasts.productDeactivated')) },
     onError: () => toast.error(t('toasts.failedDeactivate')),
   })
   const createCatMutation = useMutation({
@@ -246,9 +246,20 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
   })
   const incrementStockMutation = useMutation({
     mutationFn: (data: { productId: string; quantity: number; costPrice?: number }) => api.post('/inventory/increment', data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['products-all'] })
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['products-all'] }); queryClient.invalidateQueries({ queryKey: ['pos-products'] })
       toast.success(t('toasts.stockUpdated'))
+      // Keep an open edit dialog in sync so it doesn't show (or re-save) stale values
+      const inv = res.data
+      if (editing && inv?.productId === editing.id) {
+        const newCost = inv.product?.costPrice
+        if (newCost !== undefined) setForm((prev) => ({ ...prev, costPrice: String(newCost) }))
+        setEditing((prev) => prev ? {
+          ...prev,
+          ...(newCost !== undefined ? { costPrice: Number(newCost) } : {}),
+          inventory: { ...(prev.inventory as any), quantity: inv.quantity },
+        } : prev)
+      }
       closeStockDialog()
     },
     onError: (e: any) => toast.error(e.response?.data?.message ?? t('toasts.failedUpdateStock')),
@@ -269,7 +280,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     mutationFn: ({ productId, imeis }: { productId: string; imeis: string[] }) => api.post(`/imei/product/${productId}`, { imeis }),
     onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: ['imeis', imeiProductId] })
-      queryClient.invalidateQueries({ queryKey: ['products-all'] })
+      queryClient.invalidateQueries({ queryKey: ['products-all'] }); queryClient.invalidateQueries({ queryKey: ['pos-products'] })
 
       // Check if there were any errors
       if (response.data.errors && response.data.errors.length > 0) {
@@ -294,7 +305,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     mutationFn: (id: string) => api.delete(`/imei/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['imeis', imeiProductId] })
-      queryClient.invalidateQueries({ queryKey: ['products-all'] })
+      queryClient.invalidateQueries({ queryKey: ['products-all'] }); queryClient.invalidateQueries({ queryKey: ['pos-products'] })
       toast.success(t('toasts.imeiRemoved'))
     },
     onError: (e: any) => toast.error(e.response?.data?.message ?? t('toasts.imeiDeleteFailed')),
@@ -407,6 +418,14 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     f('barcode', trimmed)
   }
 
+  function openAddStock(p: any) {
+    setScannedProduct(p)
+    setScannedBarcode(p.barcode || p.sku || '')
+    setStockQuantity('')
+    setStockCostPrice(String(p.costPrice))
+    setStockDialogOpen(true)
+  }
+
   function closeStockDialog() {
     setStockDialogOpen(false)
     setScannedProduct(null)
@@ -419,6 +438,10 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     e.preventDefault()
     if (!scannedProduct || !stockQuantity) return
     const costPrice = stockCostPrice === '' ? undefined : Number(stockCostPrice)
+    if (costPrice !== undefined && costPrice >= Number(scannedProduct.sellingPrice)) {
+      toast.error(t('toasts.costBelowSelling'))
+      return
+    }
     incrementStockMutation.mutate({
       productId: scannedProduct.id,
       quantity: Number(stockQuantity),
@@ -474,6 +497,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     e.preventDefault()
     if (!form.categoryId) { toast.error(t('toasts.categoryRequired')); return }
     if (!form.supplierId) { toast.error(t('toasts.supplierRequired')); return }
+    if (Number(form.costPrice) >= Number(form.sellingPrice)) { toast.error(t('toasts.costBelowSelling')); return }
     const { quantity, imageUrl, ...rest } = form
     const payload: any = { ...rest, costPrice: Number(form.costPrice), sellingPrice: Number(form.sellingPrice), brandId: form.brandId || undefined, supplierId: form.supplierId, barcode: form.barcode || undefined, trackImei: form.trackImei }
     if (editing) { updateMutation.mutate({ id: editing.id, data: payload }) }
@@ -652,6 +676,11 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                         <span className={`font-medium ${totalStock(p) === 0 ? 'text-destructive' : totalStock(p) <= 5 ? 'text-amber-500' : 'text-emerald-500'}`}>
                           {totalStock(p)}
                         </span>
+                        {!p.trackImei && (
+                          <Button type="button" variant="ghost" size="icon" className="h-6 w-6 ml-2 align-middle" title={t('stockDialog.title')} onClick={() => openAddStock(p)}>
+                            <Plus className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </TableCell>
                       <TableCell><Badge variant={p.isActive ? 'success' : 'secondary'}>{p.isActive ? t('list.active') : t('list.inactive')}</Badge></TableCell>
                       <TableCell>
@@ -862,6 +891,18 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                 </div>
               )}
             </div>
+
+            {editing && !form.trackImei && (
+              <div className="flex items-center justify-between pt-2 border-t">
+                <div className="text-sm">
+                  <span className="text-muted-foreground">{t('list.table.stock')}: </span>
+                  <span className="font-medium">{totalStock(editing)}</span>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => openAddStock(editing)}>
+                  <Plus className="h-3.5 w-3.5 mr-1" />{t('stockDialog.addStock')}
+                </Button>
+              </div>
+            )}
 
             <div className="space-y-3 pt-2 border-t">
               <div className="flex items-center justify-between">

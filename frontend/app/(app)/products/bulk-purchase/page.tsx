@@ -114,6 +114,11 @@ export default function BulkProductPurchasePage() {
       return false
     }
 
+    if (validProducts.some(p => p.costPrice >= p.sellingPrice)) {
+      toast.error(t('toasts.costBelowSelling'))
+      return false
+    }
+
     return true
   }
 

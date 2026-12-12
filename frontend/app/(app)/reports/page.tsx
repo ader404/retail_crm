@@ -147,7 +147,8 @@ export default function ReportsPage() {
     enabled: !!dateFrom && !!dateTo && tab === 'cashflow',
   })
 
-  const profit = (sales?.totalRevenue ?? 0) - (expenses?.totalExpenses ?? 0)
+  // Net profit = selling price of sold products (without pass-through tax) - their cost price at time of sale
+  const profit = (sales?.totalRevenue ?? 0) - (sales?.totalTax ?? 0) - (sales?.totalCost ?? 0)
 
   const activeFilters = {
     'From': dateFrom,

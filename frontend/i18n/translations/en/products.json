@@ -50,6 +50,7 @@
     "brandCreated": "Brand created",
     "cannotDeleteBrand": "Cannot delete — products are using this brand",
     "stockUpdated": "Stock updated",
+    "costBelowSelling": "Cost price must be lower than the selling price",
     "failedUpdateStock": "Failed to update stock",
     "imageUploadFailed": "Image upload failed",
     "barcodeNotLinked": "Barcode {barcode} isn't linked to a product yet — fill in the details to add it",

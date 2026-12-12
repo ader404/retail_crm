@@ -2,10 +2,14 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useTranslations } from 'next-intl'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
-import { TrendingUp, ShoppingCart, Receipt, Users, Package, Store, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { TrendingUp, ShoppingCart, Receipt, Users, Package, Store, AlertTriangle, Plus, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Header } from '@/components/layout/header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
@@ -28,6 +32,23 @@ function formatChartLabel(label: string, period: string) {
 export default function DashboardPage() {
   const router = useRouter()
   const t = useTranslations('dashboard')
+  const tp = useTranslations('products')
+  const queryClient = useQueryClient()
+  const [stockItem, setStockItem] = useState<any>(null)
+  const [stockQty, setStockQty] = useState('')
+  const addStockMutation = useMutation({
+    mutationFn: (data: { productId: string; quantity: number }) => api.post('/inventory/increment', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['low-stock'] })
+      queryClient.invalidateQueries({ queryKey: ['products-all'] })
+      queryClient.invalidateQueries({ queryKey: ['pos-products'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success(tp('toasts.stockUpdated'))
+      setStockItem(null)
+      setStockQty('')
+    },
+    onError: (e: any) => toast.error(e.response?.data?.message ?? tp('toasts.failedUpdateStock')),
+  })
   const [period, setPeriod] = useState('week')
   const [salesPage, setSalesPage] = useState(1)
   const [topLimit, setTopLimit] = useState('10')
@@ -231,15 +252,50 @@ export default function DashboardPage() {
                     <p className="text-sm font-medium truncate">{item.productName}</p>
                     <p className="text-xs text-muted-foreground">{item.sku}</p>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className={`text-sm font-bold ${item.quantity === 0 ? 'text-destructive' : 'text-amber-500'}`}>{mask(String(item.quantity))}</span>
-                    <p className="text-xs text-muted-foreground">{t('lowStock.min')} {mask(String(item.minStock))}</p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right">
+                      <span className={`text-sm font-bold ${item.quantity === 0 ? 'text-destructive' : 'text-amber-500'}`}>{mask(String(item.quantity))}</span>
+                      <p className="text-xs text-muted-foreground">{t('lowStock.min')} {mask(String(item.minStock))}</p>
+                    </div>
+                    {!item.trackImei && (
+                      <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title={tp('stockDialog.title')} onClick={() => { setStockItem(item); setStockQty('') }}>
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
           </div>
         </div>
+
+
+      <Dialog open={!!stockItem} onOpenChange={(open) => { if (!open) { setStockItem(null); setStockQty('') } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>{tp('stockDialog.title')}</DialogTitle></DialogHeader>
+          {stockItem && (
+            <form
+              className="space-y-3 mt-2"
+              onSubmit={(e) => { e.preventDefault(); if (!stockQty) return; addStockMutation.mutate({ productId: stockItem.productId, quantity: Number(stockQty) }) }}
+            >
+              <div className="rounded-lg border p-3">
+                <div className="font-medium text-sm">{stockItem.productName}</div>
+                <div className="text-xs text-muted-foreground font-mono">{stockItem.sku}</div>
+              </div>
+              <div className="space-y-1.5">
+                <Label>{tp('stockDialog.quantityToAdd')}</Label>
+                <Input type="number" min="1" step="1" value={stockQty} onChange={(e) => setStockQty(e.target.value)} required autoFocus />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="outline" onClick={() => { setStockItem(null); setStockQty('') }}>{tp('stockDialog.cancel')}</Button>
+                <Button type="submit" disabled={!stockQty || addStockMutation.isPending}>
+                  {addStockMutation.isPending ? tp('stockDialog.adding') : tp('stockDialog.addStock')}
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
 
       </div>
     </div>

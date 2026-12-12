@@ -177,7 +177,7 @@ export class DashboardService {
     // Fetch all inventory, then filter in-memory since Prisma doesn't support column-to-column comparison in where
     const allInventory = await this.prisma.inventory.findMany({
       include: {
-        product: { select: { name: true, sku: true } },
+        product: { select: { name: true, sku: true, trackImei: true } },
       },
     })
 
@@ -192,6 +192,7 @@ export class DashboardService {
         productId: row.productId,
         productName: row.product.name,
         sku: row.product.sku,
+        trackImei: row.product.trackImei,
       }))
   }
 

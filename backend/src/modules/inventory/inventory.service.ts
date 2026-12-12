@@ -34,6 +34,12 @@ export class InventoryService {
   }
 
   async incrementStock(dto: AdjustStockDto) {
+    if (dto.costPrice !== undefined) {
+      const product = await this.prisma.product.findUnique({ where: { id: dto.productId } });
+      if (product && !(Number(dto.costPrice) < Number(product.sellingPrice))) {
+        throw new BadRequestException('Cost price must be lower than the selling price');
+      }
+    }
     const inventory = await this.prisma.inventory.upsert({
       where: { productId: dto.productId },
       create: { productId: dto.productId, quantity: dto.quantity, minStock: dto.minStock ?? 5 },

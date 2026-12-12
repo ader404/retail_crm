@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { CreateProductDto } from './dto/create-product.dto';
@@ -116,7 +116,14 @@ export class ProductsService {
     return product ? withImageUrl(product) : null;
   }
 
+  private assertCostBelowSelling(cost: number, selling: number) {
+    if (!(Number(cost) < Number(selling))) {
+      throw new BadRequestException('Cost price must be lower than the selling price');
+    }
+  }
+
   async create(dto: CreateProductDto) {
+    this.assertCostBelowSelling(dto.costPrice, dto.sellingPrice);
     const providedSku = dto.sku?.trim();
 
     if (providedSku) {
@@ -199,6 +206,13 @@ export class ProductsService {
     // quantity/minStock are inventory fields, not Product columns — strip to avoid Prisma error
     const { quantity, minStock, sku: _ignoredSku, ...rest } = dto;
 
+    if (rest.costPrice !== undefined || rest.sellingPrice !== undefined) {
+      this.assertCostBelowSelling(
+        rest.costPrice ?? Number(target.costPrice),
+        rest.sellingPrice ?? Number(target.sellingPrice),
+      );
+    }
+
     // Renaming a product onto an existing name in the same category would
     // create the same duplicate-product situation as creation.
     if (rest.name) {
@@ -279,6 +293,7 @@ export class ProductsService {
   async bulkPurchaseProducts(dto: BulkProductPurchaseDto) {
     const supplier = await this.prisma.supplier.findUnique({ where: { id: dto.supplierId } });
     if (!supplier) throw new NotFoundException('Supplier not found');
+    for (const item of dto.products) this.assertCostBelowSelling(item.costPrice, item.sellingPrice);
 
     const orderNumber = `PO-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 

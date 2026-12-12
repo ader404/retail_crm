@@ -50,6 +50,7 @@
     "brandCreated": "تم إنشاء العلامة التجارية",
     "cannotDeleteBrand": "لا يمكن الحذف — هناك منتجات تستخدم هذه العلامة التجارية",
     "stockUpdated": "تم تحديث المخزون",
+    "costBelowSelling": "يجب أن يكون سعر التكلفة أقل من سعر البيع",
     "failedUpdateStock": "فشل تحديث المخزون",
     "imageUploadFailed": "فشل تحميل الصورة",
     "barcodeNotLinked": "الرمز الشريطي {barcode} غير مرتبط بمنتج حتى الآن — يرجى تعبئة التفاصيل لإضافته",

@@ -155,7 +155,7 @@ export const ReceiptContent = forwardRef<HTMLDivElement, { sale: ReceiptSale; se
           <div className="flex justify-between font-bold text-sm pt-1"><span>{translations.total}</span><span>{formatCurrency(sale.total)}</span></div>
 
           {/* Payment Details */}
-          {sale.amountPaid !== undefined && (
+          {sale.customer?.name && sale.amountPaid !== undefined && (
             <>
               <div className="border-t border-dashed border-black pt-1 mt-1"></div>
               <div className="flex justify-between"><span>{translations.amountPaid}</span><span>{formatCurrency(sale.amountPaid)}</span></div>
@@ -163,18 +163,6 @@ export const ReceiptContent = forwardRef<HTMLDivElement, { sale: ReceiptSale; se
                 <div className="flex justify-between text-red-600 font-semibold">
                   <span>{translations.amountDue}</span>
                   <span>{formatCurrency(sale.amountDue)}</span>
-                </div>
-              )}
-              {sale.paymentStatus && (
-                <div className="flex justify-between">
-                  <span>{translations.paymentStatus}</span>
-                  <span className={
-                    sale.paymentStatus === 'PAID' ? 'text-green-600 font-semibold' :
-                    sale.paymentStatus === 'PARTIALLY_PAID' ? 'text-orange-600 font-semibold' :
-                    'text-red-600 font-semibold'
-                  }>
-                    {translations.paymentStatuses[sale.paymentStatus as keyof typeof translations.paymentStatuses] || sale.paymentStatus}
-                  </span>
                 </div>
               )}
             </>

@@ -7,6 +7,7 @@ export interface ReceiptSaleItem {
   sellingPrice: number
   discount: number
   total: number
+  productId?: string
   product: { name: string; sku: string }
   imeiDevice?: { imei: string } | null
 }
@@ -27,6 +28,7 @@ export interface ReceiptSale {
   customer?: { name: string; phone?: string } | null
   user: { name: string }
   items: ReceiptSaleItem[]
+  imeiDevices?: { id: string; imei: string; productId: string }[]
 }
 
 export interface ReceiptSettings {
@@ -89,6 +91,19 @@ export interface ReceiptTranslations {
   }
 }
 
+/** All IMEIs sold on a receipt line (a line can hold several phones of one model). */
+export function getItemImeis(sale: ReceiptSale, item: ReceiptSaleItem): string[] {
+  const pid = item.productId
+  if (pid && sale.imeiDevices?.length) {
+    const sameProductLines = sale.items.filter((i) => i.productId === pid).length
+    if (sameProductLines === 1) {
+      const all = sale.imeiDevices.filter((d) => d.productId === pid).map((d) => d.imei)
+      if (all.length > 0) return all
+    }
+  }
+  return item.imeiDevice?.imei ? [item.imeiDevice.imei] : []
+}
+
 export const ReceiptContent = forwardRef<HTMLDivElement, { sale: ReceiptSale; settings: ReceiptSettings; translations: ReceiptTranslations }>(
   ({ sale, settings, translations }, ref) => {
     return (
@@ -121,9 +136,9 @@ export const ReceiptContent = forwardRef<HTMLDivElement, { sale: ReceiptSale; se
                 <span>{item.quantity} x {formatCurrency(item.sellingPrice)}</span>
                 <span>{formatCurrency(item.total)}</span>
               </div>
-              {item.imeiDevice?.imei && (
-                <div className="text-xs text-gray-500">IMEI: {item.imeiDevice.imei}</div>
-              )}
+              {getItemImeis(sale, item).map((imei) => (
+                <div key={imei} className="text-xs text-gray-500">IMEI: {imei}</div>
+              ))}
             </div>
           ))}
         </div>

@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button'
 import api from '@/lib/api'
 import { formatCurrency } from '@/lib/utils'
-import { ReceiptContent, ReceiptSale, ReceiptSettings, ReceiptTranslations } from './receipt-content'
+import { ReceiptContent, getItemImeis, ReceiptSale, ReceiptSettings, ReceiptTranslations } from './receipt-content'
 import { ReceiptContentA5 } from './receipt-content-a5'
 
 import enReceipt from '@/i18n/translations/en/receipt.json'
@@ -219,7 +219,10 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
     const lines = [
       `${settings.companyName} — Receipt`,
       `Invoice: ${sale.invoiceNumber}`,
-      ...sale.items.map((i) => `${i.quantity} x ${i.product.name} — ${formatCurrency(i.total)}`),
+      ...sale.items.map((i) => {
+        const imeis = getItemImeis(sale, i).map((x) => `\n  IMEI: ${x}`).join('')
+        return `${i.quantity} x ${i.product.name} — ${formatCurrency(i.total)}${imeis}`
+      }),
       `Total: ${formatCurrency(sale.total)}`,
       settings.receiptFooter,
     ]

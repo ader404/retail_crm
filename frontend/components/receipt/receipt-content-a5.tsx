@@ -1,5 +1,6 @@
 import { forwardRef } from 'react'
 import { formatCurrency, formatDateTime, resolveImageUrl } from '@/lib/utils'
+import { getItemImeis } from './receipt-content'
 import type { ReceiptSale, ReceiptSettings, ReceiptTranslations } from './receipt-content'
 
 export const ReceiptContentA5 = forwardRef<HTMLDivElement, { sale: ReceiptSale; settings: ReceiptSettings; translations: ReceiptTranslations }>(
@@ -50,9 +51,9 @@ export const ReceiptContentA5 = forwardRef<HTMLDivElement, { sale: ReceiptSale; 
                 <tr key={item.id} className="border-b border-gray-100">
                   <td className="py-1.5 font-semibold">
                     <div>{item.product.name}</div>
-                    {item.imeiDevice?.imei && (
-                      <div className="text-gray-500 font-normal">IMEI: {item.imeiDevice.imei}</div>
-                    )}
+                    {getItemImeis(sale, item).map((imei) => (
+                      <div key={imei} className="text-gray-500 font-normal">IMEI: {imei}</div>
+                    ))}
                   </td>
                   <td className="py-1.5 text-center">{item.quantity}</td>
                   <td className="py-1.5 text-right">{formatCurrency(item.sellingPrice)}</td>

@@ -12,6 +12,7 @@ const SALE_INCLUDE = {
   customer: true,
   user: { select: { id: true, name: true, email: true } },
   items: { include: { product: { include: { category: true } }, imeiDevice: true } },
+  imeiDevices: { select: { id: true, imei: true, productId: true } },
   payments: true,
   loan: true,  // NEW: Include linked loan for partial-payment sales
   refunds: {
@@ -348,7 +349,9 @@ export class SalesService {
       this.notifications.add('low_stock', `Low stock alert: "${productName}" is running low`);
     }
 
-    return sale;
+    // Re-read so the response includes the IMEI devices linked to the sale
+    // after it was created (needed to print every IMEI on the receipt).
+    return this.prisma.sale.findUniqueOrThrow({ where: { id: sale.id }, include: SALE_INCLUDE });
   }
 
   /**

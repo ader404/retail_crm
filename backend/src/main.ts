@@ -56,11 +56,15 @@ async function bootstrap() {
     }),
   )
 
-  const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://127.0.0.1:3000'
-  const allowedOrigins = new Set([
-    frontendOrigin,
-    frontendOrigin.replace('127.0.0.1', 'localhost'),
-  ])
+  // FRONTEND_ORIGIN accepts one origin or a comma-separated list, e.g.
+  // "https://old.onrender.com,https://new.vercel.app" (no paths, no trailing slash).
+  const frontendOrigins = (process.env.FRONTEND_ORIGIN || 'http://127.0.0.1:3000')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+  const allowedOrigins = new Set(
+    frontendOrigins.flatMap((o) => [o, o.replace('127.0.0.1', 'localhost')]),
+  )
 
   app.enableCors({
     origin(origin, callback) {

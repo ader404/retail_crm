@@ -31,6 +31,7 @@ interface Sale {
   amountDue: number
   paymentStatus: string
   paymentMethod: string
+  status?: string
 }
 
 export default function RevenuePage() {
@@ -77,6 +78,8 @@ export default function RevenuePage() {
 
       // Filter by date range
       return salesArray.filter((sale: Sale) => {
+        // Same rule as the dashboard: refunded/cancelled sales are not revenue.
+        if (sale.status && !['COMPLETED', 'PARTIALLY_REFUNDED'].includes(sale.status)) return false
         const saleDate = new Date(sale.createdAt)
         const from = new Date(finalDateFrom)
         const to = new Date(finalDateTo)

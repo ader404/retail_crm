@@ -14,6 +14,13 @@ import { TestConnectionDto } from './dto/test-connection.dto'
 export class SetupController {
   constructor(private readonly setupService: SetupService) {}
 
+  // Liveness probe for the host's health check. Deliberately does not touch the
+  // database, so frequent checks don't keep a serverless DB awake (and billed).
+  @Get('health')
+  health() {
+    return { ok: true }
+  }
+
   @Get('status')
   status() {
     return this.setupService.status()

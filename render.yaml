@@ -12,7 +12,7 @@ services:
     plan: free
     buildCommand: npm install --include=dev --workspace=backend && npm run build:cloud --workspace=backend
     startCommand: npm run start:cloud --workspace=backend
-    healthCheckPath: /api/setup/status
+    healthCheckPath: /api/setup/health   # no DB query, lets Neon scale to zero
     envVars:
       - key: NODE_VERSION
         value: 20

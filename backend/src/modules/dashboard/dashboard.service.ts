@@ -21,7 +21,7 @@ export class DashboardService {
       this.prisma.customer.count(),
       this.prisma.product.count({ where: { isActive: true } }),
       this.prisma.sale.count({ where: { status: { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] } } }),
-      this.prisma.inventory.count({ where: { quantity: { lte: this.prisma.inventory.fields.minStock as any } } }),
+      this.getLowStockProducts().then(products => products.length),
       this.prisma.customer.aggregate({ _sum: { debt: true } }),
       this.prisma.supplier.aggregate({ _sum: { totalDebt: true } }),
     ])
@@ -173,27 +173,39 @@ export class DashboardService {
     };
   }
 
-  async getLowStock() {
-    // Fetch all inventory, then filter in-memory since Prisma doesn't support column-to-column comparison in where
-    const allInventory = await this.prisma.inventory.findMany({
-      include: {
-        product: { select: { name: true, sku: true, trackImei: true } },
+  private async getLowStockProducts() {
+    const allProducts = await this.prisma.product.findMany({
+      select: {
+        id: true,
+        name: true,
+        sku: true,
+        trackImei: true,
+        inventory: { select: { id: true, quantity: true, minStock: true } },
+        _count: { select: { imeiDevices: { where: { status: 'AVAILABLE' } } } },
       },
     })
 
-    return allInventory
-      .filter(row => row.quantity <= row.minStock)
+    return allProducts
+      .map(product => ({
+        id: product.inventory?.id ?? product.id,
+        productId: product.id,
+        productName: product.name,
+        sku: product.sku,
+        trackImei: product.trackImei,
+        quantity: product.trackImei
+          ? product._count.imeiDevices
+          : product.inventory?.quantity ?? 0,
+        minStock: product.inventory?.minStock ?? 5,
+      }))
+      .filter(product => product.quantity <= product.minStock)
+  }
+
+  async getLowStock() {
+    const lowStockProducts = await this.getLowStockProducts()
+
+    return lowStockProducts
       .sort((a, b) => a.quantity - b.quantity)
       .slice(0, 10)
-      .map(row => ({
-        id: row.id,
-        quantity: row.quantity,
-        minStock: row.minStock,
-        productId: row.productId,
-        productName: row.product.name,
-        sku: row.product.sku,
-        trackImei: row.product.trackImei,
-      }))
   }
 
   async getTodaysSalesDetail() {

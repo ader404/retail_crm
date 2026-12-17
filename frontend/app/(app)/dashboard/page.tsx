@@ -248,10 +248,15 @@ export default function DashboardPage() {
                 <div className="p-4 text-sm text-muted-foreground text-center">{t('lowStock.allOk')}</div>
               ) : lowStock.map((item: any) => (
                 <div key={item.id} className="p-3 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 text-left rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => router.push(`/products?productId=${encodeURIComponent(item.productId)}`)}
+                    aria-label={`${item.productName} (${item.sku})`}
+                  >
                     <p className="text-sm font-medium truncate">{item.productName}</p>
                     <p className="text-xs text-muted-foreground">{item.sku}</p>
-                  </div>
+                  </button>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
                       <span className={`text-sm font-bold ${item.quantity === 0 ? 'text-destructive' : 'text-amber-500'}`}>{mask(String(item.quantity))}</span>

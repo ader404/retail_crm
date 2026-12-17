@@ -142,7 +142,6 @@ export function useLowStock(limit = 10) {
   return useQuery<any[]>({
     queryKey: ['low-stock', limit],
     queryFn: () => fetchData<any[]>(`/dashboard/low-stock?limit=${limit}`),
-    staleTime: 60 * 1000,
   });
 }
 

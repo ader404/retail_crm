@@ -251,7 +251,7 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     className="min-w-0 flex-1 text-left rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => router.push(`/products?productId=${encodeURIComponent(item.productId)}`)}
+                    onClick={() => router.push(`/products?search=${encodeURIComponent(item.sku || item.productName)}`)}
                     aria-label={`${item.productName} (${item.sku})`}
                   >
                     <p className="text-sm font-medium truncate">{item.productName}</p>

@@ -175,6 +175,7 @@ export class DashboardService {
 
   private async getLowStockProducts() {
     const allProducts = await this.prisma.product.findMany({
+      where: { isActive: true },
       select: {
         id: true,
         name: true,

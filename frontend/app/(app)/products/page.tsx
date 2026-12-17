@@ -66,8 +66,7 @@ export default function ProductsPage() {
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('products')
-  const [search, setSearch] = useState('')
-  const [focusedProductId, setFocusedProductId] = useState(() => searchParams.get('productId') ?? '')
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '')
   const [filterCategory, setFilterCategory] = useState('all')
   const [filterBrand, setFilterBrand] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all')
@@ -112,6 +111,20 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
     return () => clearTimeout(id)
   }, [search])
 
+  useEffect(() => {
+    const productSearch = searchParams.get('search') ?? ''
+    setSearch(productSearch)
+    if (productSearch) {
+      setTab('products')
+      setFilterCategory('all')
+      setFilterBrand('all')
+      setFilterImei('all')
+      setFilterStatus('all')
+      setImeiSearch('')
+      setPage(1)
+    }
+  }, [searchParams])
+
   const imeiIdsParam = imeiSearchResults.length > 0
     ? Array.from(new Set(imeiSearchResults.map((d: any) => d.productId))).join(',')
     : ''
@@ -119,10 +132,10 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
   // Back to page 1 whenever the filters, sort or page size change
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, filterCategory, filterBrand, filterImei, sortKey, sortDir, pageSize, imeiIdsParam, focusedProductId])
+  }, [debouncedSearch, filterCategory, filterBrand, filterImei, sortKey, sortDir, pageSize, imeiIdsParam])
 
   const { data: productsData, isLoading } = useQuery<any>({
-    queryKey: ['products-all', page, pageSize, debouncedSearch, filterCategory, filterBrand, filterImei, sortKey, sortDir, imeiIdsParam, focusedProductId],
+    queryKey: ['products-all', page, pageSize, debouncedSearch, filterCategory, filterBrand, filterImei, sortKey, sortDir, imeiIdsParam],
     queryFn: () => {
       const params: Record<string, any> = { page, limit: pageSize }
       if (debouncedSearch) params.search = debouncedSearch
@@ -130,8 +143,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
       if (filterBrand !== 'all') params.brandId = filterBrand
       if (filterImei !== 'all') params.imei = filterImei
       if (sortKey) { params.sortBy = sortKey; params.sortOrder = sortDir }
-      if (focusedProductId) params.ids = focusedProductId
-      else if (imeiIdsParam) params.ids = imeiIdsParam
+      if (imeiIdsParam) params.ids = imeiIdsParam
       return api.get('/products', { params }).then((r) => r.data)
     },
     placeholderData: (prev: any) => prev,
@@ -320,7 +332,6 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
   }
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFocusedProductId('')
     setSearch(e.target.value)
     setImeiSearch('')
   }

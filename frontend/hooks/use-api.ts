@@ -138,10 +138,10 @@ export function useRecentSales(limit = 10, page = 1) {
   });
 }
 
-export function useLowStock(limit = 10) {
-  return useQuery<any[]>({
-    queryKey: ['low-stock', limit],
-    queryFn: () => fetchData<any[]>(`/dashboard/low-stock?limit=${limit}`),
+export function useLowStock(limit = 10, page = 1) {
+  return useQuery<PaginatedResponse<any>>({
+    queryKey: ['low-stock', limit, page],
+    queryFn: () => fetchData<PaginatedResponse<any>>(`/dashboard/low-stock?limit=${limit}&page=${page}`),
   });
 }
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -51,6 +51,7 @@ export default function DashboardPage() {
   })
   const [period, setPeriod] = useState('week')
   const [salesPage, setSalesPage] = useState(1)
+  const [lowStockPage, setLowStockPage] = useState(1)
   const [topLimit, setTopLimit] = useState('10')
   const hideNumbers = usePrivacyStore((state) => state.hideNumbers)
   const mask = (v: string) => (hideNumbers ? '••••' : v)
@@ -67,7 +68,22 @@ export default function DashboardPage() {
   const { data: recentSalesData, isLoading: salesLoading } = useRecentSales(10, salesPage)
   const recentSales = recentSalesData?.data || []
   const salesMeta = recentSalesData?.meta || { hasNextPage: false, hasPreviousPage: false }
-  const { data: lowStock = [], isLoading: stockLoading } = useLowStock(10)
+  const { data: lowStockResult, isLoading: stockLoading } = useLowStock(10, lowStockPage)
+  const lowStock = lowStockResult?.data ?? []
+  const lowStockMeta = lowStockResult?.meta ?? {
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  }
+
+  useEffect(() => {
+    if (lowStockResult && lowStockResult.meta.page !== lowStockPage) {
+      setLowStockPage(lowStockResult.meta.page)
+    }
+  }, [lowStockResult, lowStockPage])
 
   // Top products by revenue (last 30 days)
   const today = new Date()
@@ -241,10 +257,12 @@ export default function DashboardPage() {
             <div className="p-3 md:p-4 border-b flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-500" />
               <p className="text-sm font-medium">{t('lowStock.title')}</p>
-              {lowStock.length > 0 && <Badge variant="destructive" className="ml-auto text-xs">{lowStock.length}</Badge>}
+              {lowStockMeta.total > 0 && <Badge variant="destructive" className="ml-auto text-xs">{lowStockMeta.total}</Badge>}
             </div>
             <div className="divide-y">
-              {!lowStock.length ? (
+              {stockLoading && !lowStockResult ? (
+                <div className="p-3"><ListSkeleton items={3} /></div>
+              ) : !lowStock.length ? (
                 <div className="p-4 text-sm text-muted-foreground text-center">{t('lowStock.allOk')}</div>
               ) : lowStock.map((item: any) => (
                 <div key={item.id} className="p-3 flex items-center justify-between gap-2">
@@ -271,6 +289,37 @@ export default function DashboardPage() {
                 </div>
               ))}
             </div>
+            {lowStockMeta.totalPages > 1 && (
+              <div className="flex items-center justify-between gap-2 border-t p-2.5">
+                <p className="text-xs text-muted-foreground">
+                  {t('lowStock.page', { current: lowStockMeta.page, total: lowStockMeta.totalPages })}
+                </p>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 w-7 p-0"
+                    onClick={() => setLowStockPage(page => Math.max(1, page - 1))}
+                    disabled={!lowStockMeta.hasPreviousPage}
+                    aria-label={t('lowStock.previousPage')}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 w-7 p-0"
+                    onClick={() => setLowStockPage(page => page + 1)}
+                    disabled={!lowStockMeta.hasNextPage}
+                    aria-label={t('lowStock.nextPage')}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

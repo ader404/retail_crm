@@ -36,7 +36,10 @@
   "lowStock": {
     "title": "Alertes de stock faible",
     "allOk": "Tous les niveaux de stock sont OK",
-    "min": "min"
+    "min": "min",
+    "page": "Page {current} sur {total}",
+    "previousPage": "Page précédente des alertes de stock faible",
+    "nextPage": "Page suivante des alertes de stock faible"
   },
   "topProducts": {
     "title": "Meilleurs produits par revenu (30 derniers jours)",

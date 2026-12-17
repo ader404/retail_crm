@@ -37,7 +37,12 @@ export class DashboardController {
 
   @Get('low-stock')
   @Permissions('inventory.view')
-  getLowStock() { return this.dashboardService.getLowStock() }
+  getLowStock(@Query('limit') limit?: string, @Query('page') page?: string) {
+    return this.dashboardService.getLowStock(
+      limit ? parseInt(limit, 10) : 10,
+      page ? parseInt(page, 10) : 1,
+    )
+  }
 
   @Get('todays-sales-detail')
   @Permissions('sales.view')

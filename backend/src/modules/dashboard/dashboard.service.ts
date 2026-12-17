@@ -201,12 +201,28 @@ export class DashboardService {
       .filter(product => product.quantity <= product.minStock)
   }
 
-  async getLowStock() {
+  async getLowStock(limit = 10, page = 1) {
     const lowStockProducts = await this.getLowStockProducts()
-
-    return lowStockProducts
+    const pageSize = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 100) : 10
+    const requestedPage = Number.isInteger(page) && page > 0 ? page : 1
+    const total = lowStockProducts.length
+    const totalPages = Math.ceil(total / pageSize)
+    const currentPage = Math.min(requestedPage, Math.max(totalPages, 1))
+    const data = lowStockProducts
       .sort((a, b) => a.quantity - b.quantity)
-      .slice(0, 10)
+      .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+
+    return {
+      data,
+      meta: {
+        total,
+        page: currentPage,
+        limit: pageSize,
+        totalPages,
+        hasNextPage: currentPage < totalPages,
+        hasPreviousPage: currentPage > 1,
+      },
+    }
   }
 
   async getTodaysSalesDetail() {

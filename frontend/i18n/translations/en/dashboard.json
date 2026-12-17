@@ -36,7 +36,10 @@
   "lowStock": {
     "title": "Low Stock Alerts",
     "allOk": "All stock levels OK",
-    "min": "min"
+    "min": "min",
+    "page": "Page {current} of {total}",
+    "previousPage": "Previous low-stock alerts page",
+    "nextPage": "Next low-stock alerts page"
   },
   "topProducts": {
     "title": "Top Products by Revenue (Last 30 Days)",

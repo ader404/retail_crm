@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { ArrowLeft, DollarSign, FileText, CreditCard, TrendingUp, Plus, Receipt, MoreVertical } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -308,51 +309,15 @@ export default function CustomerDetailPage({ params }: { params: { id: string } 
         </Card>
 
         {/* Financial Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.summary.outstandingBalance')}</CardTitle>
-              <Receipt className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{formatCurrency(outstandingBalance)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.summary.amountDue')}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.summary.totalPurchases')}</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(customer.totalPurchases)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.summary.transactions', { count: customer.purchases.length })}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.summary.totalProfit')}</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-emerald-600">{formatCurrency(customer.totalProfit)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.summary.margin', { value: profitMargin.toFixed(1) })}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.summary.totalPaid')}</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-emerald-600">{formatCurrency(customer.totalPaid)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.summary.allTime')}</p>
-            </CardContent>
-          </Card>
-        </div>
+        <MetricStrip
+          className="md:grid-cols-2 lg:grid-cols-4"
+          items={[
+            { label: t('detail.summary.outstandingBalance'), value: formatCurrency(outstandingBalance), sub: t('detail.summary.amountDue'), icon: Receipt },
+            { label: t('detail.summary.totalPurchases'), value: formatCurrency(customer.totalPurchases), sub: t('detail.summary.transactions', { count: customer.purchases.length }), icon: DollarSign },
+            { label: t('detail.summary.totalProfit'), value: formatCurrency(customer.totalProfit), sub: t('detail.summary.margin', { value: profitMargin.toFixed(1) }), icon: TrendingUp },
+            { label: t('detail.summary.totalPaid'), value: formatCurrency(customer.totalPaid), sub: t('detail.summary.allTime'), icon: DollarSign },
+          ]}
+        />
 
         {/* Purchase History */}
         <Card>

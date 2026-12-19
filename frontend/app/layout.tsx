@@ -6,8 +6,6 @@ import { Providers } from '@/components/providers/query-provider'
 import { AuthProvider } from '@/contexts/auth-context'
 import { Toaster } from 'sonner'
 
-const inter = { className: 'font-inter' }
-
 export const metadata: Metadata = {
   title: 'Retail CRM',
   description: 'Retail CRM, POS & Inventory Management',
@@ -23,7 +21,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={inter.className}>
+      <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <LocaleProvider>
             <AuthProvider>

@@ -197,11 +197,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
-          <div className="h-16 w-16 bg-white rounded-2xl flex items-center justify-center shadow-lg border border-border">
+          <div className="h-14 w-14 bg-white rounded-md flex items-center justify-center border border-border">
             <img
               src="/Logo.svg?v=2"
               alt="ADERUIX"
-              className="w-12 h-12 object-contain"
+              className="w-10 h-10 object-contain"
             />
           </div>
           <div className="flex items-center gap-2">

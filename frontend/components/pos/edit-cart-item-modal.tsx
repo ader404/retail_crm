@@ -25,11 +25,12 @@ interface CartItem {
 interface EditCartItemModalProps {
   item: CartItem | null
   open: boolean
+  maxQuantity: number
   onClose: () => void
   onSave: (itemId: string, updates: { quantity: number; price: number; discount: number; discountType: 'PERCENTAGE' | 'FIXED_AMOUNT' }) => void
 }
 
-export function EditCartItemModal({ item, open, onClose, onSave }: EditCartItemModalProps) {
+export function EditCartItemModal({ item, open, maxQuantity, onClose, onSave }: EditCartItemModalProps) {
   const t = useTranslations('pos.editItem')
   const tCommon = useTranslations('actions')
 
@@ -38,38 +39,40 @@ export function EditCartItemModal({ item, open, onClose, onSave }: EditCartItemM
   const [discount, setDiscount] = useState(item?.discount || 0)
   const [discountType, setDiscountType] = useState<'PERCENTAGE' | 'FIXED_AMOUNT'>('PERCENTAGE')
 
-  // Re-sync local state when a different cart line is opened
+  // Re-sync local state when a cart line is opened or its values change.
   useEffect(() => {
-    if (item) {
-      setQuantity(item.quantity)
+    if (open && item) {
+      setQuantity(Math.min(item.quantity, Math.max(1, maxQuantity)))
       setPrice(item.price)
-      setDiscount(item.discount)
+      setDiscount(item.discount * item.quantity)
       setDiscountType('FIXED_AMOUNT')
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.lineId, item?.product.id])
+  }, [open, item?.lineId, item?.product.id, item?.quantity, item?.price, item?.discount, maxQuantity])
 
   if (!item) return null
 
-  const subtotal = price * quantity
-  const discountAmount = discountType === 'PERCENTAGE' ? (subtotal * discount / 100) : discount * quantity
-  const total = Math.max(0, subtotal - discountAmount)
+  const quantityLimit = Math.max(1, maxQuantity)
+  const safeQuantity = Math.min(Math.max(1, Math.floor(quantity)), quantityLimit)
+  const safePrice = Math.max(0, price)
+  const subtotal = safePrice * safeQuantity
+  const safeDiscount = Math.max(0, discount)
+  const discountAmount = discountType === 'PERCENTAGE'
+    ? subtotal * Math.min(safeDiscount, 100) / 100
+    : Math.min(safeDiscount, subtotal)
+  const total = subtotal - discountAmount
 
   const handleSave = () => {
+    if (maxQuantity < 1) return
     // The backend applies the item discount as a FIXED amount PER UNIT:
     // line total = (sellingPrice - discount) * quantity.
-    // Convert whatever the user typed into that representation.
-    const safePrice = Math.max(0, price)
     let perUnit = 0
     if (discountType === 'PERCENTAGE') {
-      perUnit = safePrice * Math.min(discount, 100) / 100
+      perUnit = safePrice * Math.min(safeDiscount, 100) / 100
     } else {
-      perUnit = quantity > 0 ? discount / quantity : 0
+      perUnit = safeQuantity > 0 ? discountAmount / safeQuantity : 0
     }
     perUnit = Math.min(Math.max(0, perUnit), safePrice)
-    // Identify the cart line by its generated lineId (fallback to product id
-    // only for held sales persisted before line ids existed).
-    onSave(item.lineId ?? item.product.id, { quantity, price: safePrice, discount: perUnit, discountType })
+    onSave(item.lineId ?? item.product.id, { quantity: safeQuantity, price: safePrice, discount: perUnit, discountType })
     onClose()
   }
 
@@ -100,8 +103,10 @@ export function EditCartItemModal({ item, open, onClose, onSave }: EditCartItemM
               id="quantity"
               type="number"
               min="1"
-              value={quantity}
-              onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+              max={maxQuantity}
+              value={safeQuantity}
+              disabled={maxQuantity < 1}
+              onChange={(e) => setQuantity(Math.min(Math.max(1, parseInt(e.target.value) || 1), quantityLimit))}
             />
           </div>
 
@@ -151,7 +156,10 @@ export function EditCartItemModal({ item, open, onClose, onSave }: EditCartItemM
                 step={discountType === 'PERCENTAGE' ? '1' : '0.01'}
                 max={discountType === 'PERCENTAGE' ? '100' : subtotal}
                 value={discount}
-                onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
+                onChange={(e) => {
+                  const nextDiscount = Math.max(0, parseFloat(e.target.value) || 0)
+                  setDiscount(discountType === 'PERCENTAGE' ? Math.min(nextDiscount, 100) : Math.min(nextDiscount, subtotal))
+                }}
                 className="flex-1"
               />
             </div>
@@ -180,7 +188,7 @@ export function EditCartItemModal({ item, open, onClose, onSave }: EditCartItemM
             <Button variant="outline" onClick={onClose} className="flex-1">
               {tCommon('cancel')}
             </Button>
-            <Button onClick={handleSave} className="flex-1">
+            <Button onClick={handleSave} disabled={maxQuantity < 1} className="flex-1">
               {tCommon('save')}
             </Button>
           </div>

@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useSidebarStore } from '@/lib/stores/sidebar-store'
 import { useAuth } from '@/contexts/auth-context'
@@ -62,7 +61,9 @@ export function Sidebar() {
     <>
       {/* Mobile overlay */}
       {isMobileOpen && (
-        <div
+        <button
+          type="button"
+          aria-label="Close navigation"
           className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={closeMobile}
         />
@@ -81,8 +82,8 @@ export function Sidebar() {
         )}
       >
       {/* Logo */}
-      <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
-        <div className="h-7 w-7 shrink-0 bg-white rounded-lg flex items-center justify-center p-0.9 shadow-sm">
+      <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4">
+        <div className="h-8 w-8 shrink-0 rounded-md border border-sidebar-border bg-white flex items-center justify-center p-1">
           <img src="/Logo.svg?v=2" alt="ADERUIX" className="w-full h-full object-cover" style={{ objectFit: 'contain', maxWidth: '100%', maxHeight: '100%' }} />
         </div>
         {!isCollapsed && (
@@ -91,7 +92,8 @@ export function Sidebar() {
         {/* Mobile close button */}
         <button
           onClick={closeMobile}
-          className="ml-auto rtl:ml-0 rtl:mr-auto lg:hidden text-muted-foreground hover:text-foreground"
+          aria-label="Close navigation"
+          className="ml-auto rtl:ml-0 rtl:mr-auto lg:hidden rounded-md p-1 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
         >
           <X className="h-5 w-5" />
         </button>
@@ -109,8 +111,9 @@ export function Sidebar() {
                   href={item.href}
                   onClick={closeMobile}
                   title={isCollapsed ? t(item.labelKey as any) : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
+                    'group relative flex items-center gap-2.5 rounded-md px-2.5 py-2.5 text-sm font-medium transition-colors',
                     isCollapsed && 'justify-center lg:justify-center',
                     isActive
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground'
@@ -118,11 +121,7 @@ export function Sidebar() {
                   )}
                 >
                   {isActive && (
-                    <motion.span
-                      layoutId="sidebar-active"
-                      className="absolute inset-0 rounded-md bg-sidebar-accent"
-                      transition={{ type: 'spring', bounce: 0.2, duration: 0.3 }}
-                    />
+                    <span className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-champagne" />
                   )}
                   <Icon className="relative z-10 h-4 w-4 shrink-0" />
                   {!isCollapsed && <span className="relative z-10 truncate">{t(item.labelKey as any)}</span>}

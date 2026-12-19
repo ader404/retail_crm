@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
-import { ArrowLeft, Download, Calendar, FileText, Printer } from 'lucide-react'
+import { ArrowLeft, Download, Calendar, FileText, Printer, DollarSign, TrendingUp, Receipt } from 'lucide-react'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -208,49 +209,14 @@ export default function CustomerLedgerPage({ params }: { params: { id: string } 
         </Card>
 
         {/* Balance Summary */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('ledger.balances.opening')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className={`text-2xl font-bold ${ledger.openingBalance >= 0 ? 'text-emerald-600' : 'text-destructive'}`}>
-                {formatCurrency(Math.abs(ledger.openingBalance))}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {ledger.openingBalance >= 0 ? t('ledger.balances.credit') : t('ledger.balances.debit')}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('ledger.balances.closing')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className={`text-2xl font-bold ${ledger.closingBalance >= 0 ? 'text-emerald-600' : 'text-destructive'}`}>
-                {formatCurrency(Math.abs(ledger.closingBalance))}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {ledger.closingBalance >= 0 ? t('ledger.balances.credit') : t('ledger.balances.debit')}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('ledger.balances.netChange')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className={`text-2xl font-bold ${(ledger.closingBalance - ledger.openingBalance) >= 0 ? 'text-emerald-600' : 'text-destructive'}`}>
-                {formatCurrency(Math.abs(ledger.closingBalance - ledger.openingBalance))}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {(ledger.closingBalance - ledger.openingBalance) >= 0 ? t('ledger.balances.increase') : t('ledger.balances.decrease')}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        <MetricStrip
+          className="md:grid-cols-3"
+          items={[
+            { label: t('ledger.balances.opening'), value: formatCurrency(Math.abs(ledger.openingBalance)), sub: ledger.openingBalance >= 0 ? t('ledger.balances.credit') : t('ledger.balances.debit'), icon: DollarSign },
+            { label: t('ledger.balances.closing'), value: formatCurrency(Math.abs(ledger.closingBalance)), sub: ledger.closingBalance >= 0 ? t('ledger.balances.credit') : t('ledger.balances.debit'), icon: TrendingUp },
+            { label: t('ledger.balances.netChange'), value: formatCurrency(Math.abs(ledger.closingBalance - ledger.openingBalance)), sub: (ledger.closingBalance - ledger.openingBalance) >= 0 ? t('ledger.balances.increase') : t('ledger.balances.decrease'), icon: Receipt },
+          ]}
+        />
 
         {/* Ledger Table */}
         <Card>
@@ -306,25 +272,13 @@ export default function CustomerLedgerPage({ params }: { params: { id: string } 
         </Card>
 
         {/* Summary Footer */}
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex justify-between items-center">
-              <div>
-                <p className="text-sm text-muted-foreground">{t('ledger.footer.totalTransactions')}</p>
-                <p className="text-2xl font-bold">{ledger.entries.length}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-muted-foreground">{t('ledger.footer.outstandingBalance')}</p>
-                <p className={`text-2xl font-bold ${ledger.closingBalance >= 0 ? 'text-emerald-600' : 'text-destructive'}`}>
-                  {formatCurrency(Math.abs(ledger.closingBalance))}
-                  <span className="text-sm ml-2 font-normal">
-                    {ledger.closingBalance >= 0 ? `(${t('ledger.balances.credit')})` : `(${t('ledger.balances.debit')})`}
-                  </span>
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <MetricStrip
+          className="grid-cols-2"
+          items={[
+            { label: t('ledger.footer.totalTransactions'), value: ledger.entries.length, icon: FileText },
+            { label: t('ledger.footer.outstandingBalance'), value: formatCurrency(Math.abs(ledger.closingBalance)), sub: ledger.closingBalance >= 0 ? t('ledger.balances.credit') : t('ledger.balances.debit'), icon: DollarSign },
+          ]}
+        />
       </div>
 
       <style jsx global>{`

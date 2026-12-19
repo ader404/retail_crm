@@ -12,7 +12,6 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { BarcodeScannerDialog } from '@/components/barcode/barcode-scanner-dialog'
 import { CustomerSelectionModal } from '@/components/pos/customer-selection-modal'
 import { EditCartItemModal } from '@/components/pos/edit-cart-item-modal'
 import { HoldSalesModal } from '@/components/pos/hold-sales-modal'
@@ -64,7 +63,6 @@ export default function POSPage() {
   const [cashReceived, setCashReceived] = useState('')
   const [amountPaid, setAmountPaid] = useState('')
   const [receiptSale, setReceiptSale] = useState<ReceiptSale | null>(null)
-  const [scannerOpen, setScannerOpen] = useState(false)
   const [customerModalOpen, setCustomerModalOpen] = useState(false)
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
@@ -102,7 +100,7 @@ export default function POSPage() {
   }, [user, userId])
 
   // Fetch all data without pagination for POS (pass high limit)
-  const { data: productsData, isLoading: productsLoading } = useQuery<any>({
+  const { data: productsData, isLoading: productsLoading, isError: productsError, refetch: refetchProducts } = useQuery<any>({
     queryKey: ['pos-products'],
     queryFn: () => api.get('/products?limit=1000').then(r => r.data)
   })
@@ -146,7 +144,7 @@ export default function POSPage() {
   const filtered = products.filter((p: any) => {
     // Search filter
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.sku.toLowerCase().includes(search.toLowerCase()) ||
+      (p.sku ?? '').toLowerCase().includes(search.toLowerCase()) ||
       (p.barcode ?? '').toLowerCase().includes(search.toLowerCase())
 
     // Category filter
@@ -216,7 +214,7 @@ async function handleBarcode(code: string) {
   async function handleImeiLookup() {
     const imei = imeiInput.trim()
     // Full IMEI (15 digits) or just the last 4+ digits
-    if (!/^\d{4,15}$/.test(imei)) { toast.error('Enter the full IMEI or at least the last 4 digits'); return }
+    if (!/^\d{4,15}$/.test(imei)) { toast.error(t('imeiDialog.enterValidImei')); return }
     try {
       const result = await api.get(`/imei/search?q=${encodeURIComponent(imei)}`)
       const all = result.data
@@ -300,12 +298,19 @@ async function handleBarcode(code: string) {
   }
 
   function updateQty(id: string, delta: number) {
+    const item = cart.find(i => lineKey(i) === id)
+    if (!item) return
+    const stockLimit = item.imeiDeviceIds?.length ?? getStock(item.product)
+    if (delta > 0 && item.quantity >= stockLimit) {
+      toast.error(t('toast.noMoreStock'))
+      return
+    }
+
     setCart(prev => prev.map(i => {
       if (lineKey(i) !== id) return i
-      // An IMEI line can never claim more units than the selected devices.
-      const max = i.imeiDeviceIds?.length
+      const max = Math.max(1, i.imeiDeviceIds?.length ?? getStock(i.product))
       const next = Math.max(1, i.quantity + delta)
-      return { ...i, quantity: max ? Math.min(next, max) : next }
+      return { ...i, quantity: Math.min(next, max) }
     }))
   }
 
@@ -324,7 +329,10 @@ async function handleBarcode(code: string) {
       if (lineKey(i) === itemId) {
         // IMEI lines: quantity is dictated by the selected devices (the backend
         // validates device count == quantity per product).
-        const quantity = i.imeiDeviceIds?.length ? i.imeiDeviceIds.length : updates.quantity
+        const stockLimit = i.imeiDeviceIds?.length ?? getStock(i.product)
+        const quantity = i.imeiDeviceIds?.length
+          ? i.imeiDeviceIds.length
+          : Math.min(Math.max(1, updates.quantity), Math.max(1, stockLimit))
         return {
           ...i,
           quantity,
@@ -377,7 +385,8 @@ async function handleBarcode(code: string) {
   // Percentage discount is clamped at 100% exactly like the backend, so what
   // the cashier sees is always what will actually be charged.
   const subtotal = cart.reduce((s, i) => s + (i.price - i.discount) * i.quantity, 0)
-  const discountAmount = discountType === 'PERCENTAGE' ? (subtotal * Math.min(discount, 100) / 100) : discount
+  const safeDiscount = Math.max(0, discount)
+  const discountAmount = discountType === 'PERCENTAGE' ? (subtotal * Math.min(safeDiscount, 100) / 100) : safeDiscount
   const total = Math.max(0, subtotal - discountAmount)
   const paidAmount = amountPaid ? Number(amountPaid) : (paymentMethod === 'CASH' && cashReceived ? Number(cashReceived) : total)
   const change = paymentMethod === 'CASH' ? Math.max(0, Number(cashReceived) - total) : 0
@@ -393,7 +402,7 @@ async function handleBarcode(code: string) {
       userId,
       customerId: (customerId && customerId !== 'walkin') ? customerId : undefined,
       paymentMethod,
-      discount: discountType === 'PERCENTAGE' ? discount : discountAmount,
+      discount: discountType === 'PERCENTAGE' ? Math.min(safeDiscount, 100) : discountAmount,
       discountType,
       amountPaid: Math.min(finalAmountPaid, total),
       items: cart.map(i => ({ productId: i.product.id, quantity: i.imeiDeviceIds?.length || i.quantity, costPrice: i.product.costPrice, sellingPrice: i.price, discount: i.discount, imeiDeviceIds: i.imeiDeviceIds })),
@@ -401,11 +410,11 @@ async function handleBarcode(code: string) {
   }
 
   return (
-    <div className="flex flex-col flex-1 h-full">
+    <div className="flex h-full min-h-0 flex-1 flex-col">
       <Header title={t('title')} />
-      <div className="flex flex-1 overflow-hidden flex-col lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         {/* Left — product grid */}
-        <div className="flex flex-col flex-1 lg:border-r overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:border-e">
           <div className="p-3 md:p-4 border-b space-y-3">
             {/* Customer Selection */}
             <Button
@@ -414,7 +423,7 @@ async function handleBarcode(code: string) {
               onClick={() => setCustomerModalOpen(true)}
               className="w-full justify-start h-10"
             >
-              <User className="h-4 w-4 mr-2 shrink-0" />
+              <User className="me-2 h-4 w-4 shrink-0" />
               {selectedCustomer ? (
                 <span className="truncate font-medium">{selectedCustomer.name}</span>
               ) : (
@@ -422,20 +431,33 @@ async function handleBarcode(code: string) {
               )}
             </Button>
 
-            {/* Search and Filters - Compact Row */}
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            {/* Search and filters */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_140px_140px_auto]">
+              <div className="relative col-span-2 min-w-0 sm:col-span-1">
+                <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  aria-label={t('search.placeholder')}
                   placeholder={t('search.placeholder')}
-                  className="pl-9 h-9"
+                  className="h-9 ps-9 pe-9"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   onKeyDown={handleSearchKeyDown}
                 />
+                {search && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('search.clearSearch')}
+                    onClick={() => setSearch('')}
+                    className="absolute end-1 top-1/2 h-7 w-7 -translate-y-1/2"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
               <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger className="h-9 w-[140px]">
+                <SelectTrigger aria-label={t('productFilters.allCategories')} className="h-9 w-full">
                   <SelectValue placeholder={t('productFilters.allCategories')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -446,7 +468,7 @@ async function handleBarcode(code: string) {
                 </SelectContent>
               </Select>
               <Select value={selectedBrand} onValueChange={setSelectedBrand}>
-                <SelectTrigger className="h-9 w-[140px]">
+                <SelectTrigger aria-label={t('productFilters.allBrands')} className="h-9 w-full">
                   <SelectValue placeholder={t('productFilters.allBrands')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -456,14 +478,27 @@ async function handleBarcode(code: string) {
                   ))}
                 </SelectContent>
               </Select>
+              {(selectedCategory !== 'all' || selectedBrand !== 'all') && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => { setSelectedCategory('all'); setSelectedBrand('all') }}
+                  className="col-span-2 h-9 sm:col-span-1"
+                >
+                  {t('productFilters.resetFilters')}
+                </Button>
+              )}
             </div>
 
             {/* IMEI Scanner */}
             <div className="relative">
-              <ScanBarcode className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <ScanBarcode className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="IMEI or last 4 digits..."
-                className="pl-9 h-9 font-mono text-xs"
+                id="pos-imei-input"
+                aria-label={t('imeiDialog.scanImei')}
+                placeholder={t('imeiDialog.scanImei')}
+                className="h-9 ps-9 font-mono text-xs"
                 value={imeiInput}
                 onChange={(e) => setImeiInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleImeiLookup()}
@@ -471,14 +506,30 @@ async function handleBarcode(code: string) {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 md:p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 content-start">
+          <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto p-3 md:grid-cols-3 md:p-4 lg:grid-cols-4 xl:grid-cols-5">
             {productsLoading ? (
-              <div className="col-span-full flex items-center justify-center py-12 text-muted-foreground">
-                {t('search.loading')}
+              <div role="status" aria-label={t('search.loading')} className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {Array.from({ length: 10 }, (_, index) => (
+                  <div key={index} aria-hidden="true" className="animate-pulse rounded-md border bg-card p-2.5">
+                    <div className="aspect-[4/3] rounded-sm bg-muted" />
+                    <div className="mt-3 h-3 w-4/5 rounded bg-muted" />
+                    <div className="mt-2 h-3 w-2/5 rounded bg-muted" />
+                    <div className="mt-4 h-4 w-1/2 rounded bg-muted" />
+                  </div>
+                ))}
+              </div>
+            ) : productsError && products.length === 0 ? (
+              <div role="alert" className="col-span-full flex flex-col items-center justify-center gap-3 py-12 text-center">
+                <Package className="h-8 w-8 text-muted-foreground" />
+                <p className="max-w-sm text-sm text-muted-foreground">{t('search.loadError')}</p>
+                <Button type="button" variant="outline" size="sm" onClick={() => refetchProducts()}>
+                  {t('search.retry')}
+                </Button>
               </div>
             ) : filtered.length === 0 ? (
-              <div className="col-span-full flex items-center justify-center py-12 text-muted-foreground">
-                {search ? t('search.noResults') : t('search.noProducts')}
+              <div role="status" aria-live="polite" className="col-span-full flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
+                <Package className="h-8 w-8 opacity-60" />
+                <p className="text-sm">{products.length === 0 ? t('search.noProducts') : t('search.noResults')}</p>
               </div>
             ) : (
               filtered.map((p: any) => {
@@ -486,26 +537,21 @@ async function handleBarcode(code: string) {
               return (
                 <button
                   key={p.id}
+                  type="button"
                   disabled={stock === 0}
                   onClick={() => addToCart(p)}
-                  className="text-left rounded-lg border bg-card p-3 hover:shadow-md hover:border-primary/50 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="group min-w-0 rounded-md border border-border bg-card p-2.5 text-start transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <div className="relative mb-2">
+                  <div className="relative mb-2.5 aspect-[4/3] overflow-hidden rounded-sm bg-muted">
                     <AuthImage
                       src={p.imageUrl}
                       alt={p.name}
-                      className="h-28 w-full rounded object-cover"
-                      fallback={<div className="h-28 w-full rounded bg-muted flex items-center justify-center"><Package className="h-7 w-7 text-muted-foreground" /></div>}
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                      fallback={<div className="flex h-full w-full items-center justify-center"><Package className="h-7 w-7 text-muted-foreground" /></div>}
                     />
-                    <Badge
-                      variant={stock === 0 ? 'destructive' : stock <= 5 ? 'warning' : 'secondary'}
-                      className="absolute top-2 right-2 text-[10px] px-1.5 py-0.5"
-                    >
-                      {stock === 0 ? t('product.out') : `${stock}`}
-                    </Badge>
                   </div>
-                  <h3 className="font-medium text-sm leading-tight line-clamp-2 mb-1.5">{p.name}</h3>
-                  <div className="text-sm font-semibold text-primary">{formatCurrency(p.sellingPrice)}</div>
+                  <h3 className="line-clamp-2 min-h-9 text-sm font-medium leading-tight">{p.name}</h3>
+                  <div className="mt-3 truncate text-sm font-semibold tabular-nums text-foreground">{formatCurrency(p.sellingPrice)}</div>
                 </button>
               )
             }))}
@@ -513,77 +559,95 @@ async function handleBarcode(code: string) {
         </div>
 
         {/* Right — cart */}
-        <div className="flex flex-col w-full lg:w-80 xl:w-96 border-t lg:border-t-0">
-          <div
-            className="p-3 md:p-4 border-b flex items-center gap-2 cursor-pointer lg:cursor-default select-none"
-            role="button"
-            aria-expanded={cartOpen}
-            onClick={() => setCartOpen(o => !o)}
-          >
-            <ShoppingCart className="h-4 w-4" />
-            <span className="font-medium text-sm">{t('cart.title')}</span>
-            <Badge variant="secondary">{t('cart.items', { count: cart.length })}</Badge>
-            {/* Collapsed on mobile: show the running total so the cart is still readable at a glance */}
-            {!cartOpen && cart.length > 0 && (
-              <span className="text-sm font-semibold lg:hidden">{formatCurrency(total)}</span>
-            )}
+        <div className="flex min-h-0 w-full flex-col border-t lg:w-80 lg:border-t-0 xl:w-96">
+          <div className="flex shrink-0 items-center gap-2 border-b p-3 md:p-4">
+            <button
+              type="button"
+              aria-expanded={cartOpen}
+              aria-controls="pos-cart-content"
+              onClick={() => setCartOpen(open => !open)}
+              className="flex min-w-0 flex-1 items-center gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              <ShoppingCart className="h-4 w-4 shrink-0" />
+              <span className="truncate text-sm font-medium">{t('cart.title')}</span>
+              <Badge variant="secondary" className="shrink-0">{t('cart.items', { count: cart.length })}</Badge>
+              {!cartOpen && cart.length > 0 && (
+                <span className="ms-auto truncate text-sm font-semibold tabular-nums">{formatCurrency(total)}</span>
+              )}
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border">
+                {cartOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+              </span>
+            </button>
+            <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
+              <ShoppingCart className="h-4 w-4 shrink-0" />
+              <span className="truncate text-sm font-medium">{t('cart.title')}</span>
+              <Badge variant="secondary" className="shrink-0">{t('cart.items', { count: cart.length })}</Badge>
+              {cart.length > 0 && <span className="ms-auto text-sm font-semibold tabular-nums">{formatCurrency(total)}</span>}
+            </div>
             <Button
+              type="button"
               variant="outline"
               size="icon"
-              className="h-8 w-8 ml-auto"
-              onClick={(e) => { e.stopPropagation(); setHoldSalesOpen(true) }}
-              title="Hold/Resume Sales"
+              aria-label={t('holdSales.title')}
+              className="h-8 w-8 shrink-0"
+              onClick={() => setHoldSalesOpen(true)}
+              title={t('holdSales.title')}
             >
               <Clock className="h-4 w-4" />
             </Button>
-            <span className="lg:hidden h-8 w-8 flex items-center justify-center rounded-md border">
-              {cartOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-            </span>
           </div>
 
-          <div className={`flex-1 overflow-y-auto max-h-[40vh] lg:max-h-none ${cartOpen ? '' : 'hidden lg:block'}`}>
+          <div id="pos-cart-content" className={`min-h-0 flex-1 overflow-y-auto max-h-[40vh] lg:max-h-none ${cartOpen ? '' : 'hidden lg:block'}`}>
             {cart.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-sm text-muted-foreground">{t('cart.empty')}</div>
+              <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
+                <ShoppingCart className="h-7 w-7 opacity-50" />
+                <p>{t('cart.empty')}</p>
+              </div>
             ) : (
               <div className="divide-y">
                 {cart.map(item => (
-                    <div key={lineKey(item)} className="p-3 space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium truncate">{item.product.name}</div>
-                          {item.imeiNumbers && item.imeiNumbers.length > 0 && (
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {item.imeiNumbers.map((imei, idx) => (
-                                <Badge key={idx} variant="outline" className="text-[10px] font-mono">
-                                  <Smartphone className="h-2.5 w-2.5 mr-1" />
-                                  {imei}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
+                  <div key={lineKey(item)} className="space-y-2.5 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium">{item.product.name}</div>
+                        {item.imeiNumbers && item.imeiNumbers.length > 0 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {item.imeiNumbers.map((imei, idx) => (
+                              <Badge key={idx} variant="outline" className="text-[10px] font-mono">
+                                <Smartphone className="me-1 h-2.5 w-2.5" />
+                                {imei}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mt-1 flex items-center gap-2">
+                          <Label htmlFor={`pos-price-${lineKey(item)}`} className="sr-only">{t('editItem.unitPrice')}</Label>
                           <Input
+                            id={`pos-price-${lineKey(item)}`}
                             type="number" min="0" step="0.01"
                             value={item.price}
                             onChange={e => updatePrice(lineKey(item), Number(e.target.value))}
-                            className="h-7 text-xs mt-1 w-28"
+                            aria-label={t('editItem.unitPrice')}
+                            className="h-8 w-28 text-end text-xs"
                           />
+                        </div>
                       </div>
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => handleEditItem(item)} title="Edit item">
-                          <Edit2 className="h-3 w-3" />
+                      <div className="flex shrink-0 gap-1">
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditItem(item)} aria-label={t('cart.editItem', { product: item.product.name })} title={t('cart.editItem', { product: item.product.name })}>
+                          <Edit2 className="h-3.5 w-3.5" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => removeFromCart(lineKey(item))}>
-                          <X className="h-3 w-3" />
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => removeFromCart(lineKey(item))} aria-label={t('cart.removeItem', { product: item.product.name })} title={t('cart.removeItem', { product: item.product.name })}>
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1">
-                        <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQty(lineKey(item), -1)}><Minus className="h-3 w-3" /></Button>
-                        <span className="w-8 text-center text-sm">{item.quantity}</span>
-                        <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQty(lineKey(item), 1)}><Plus className="h-3 w-3" /></Button>
+                        <Button type="button" variant="outline" size="icon" className="h-8 w-8" aria-label={t('cart.decreaseQuantity', { product: item.product.name })} onClick={() => updateQty(lineKey(item), -1)}><Minus className="h-3 w-3" /></Button>
+                        <span className="w-8 text-center text-sm tabular-nums">{item.quantity}</span>
+                        <Button type="button" variant="outline" size="icon" className="h-8 w-8" aria-label={t('cart.increaseQuantity', { product: item.product.name })} onClick={() => updateQty(lineKey(item), 1)}><Plus className="h-3 w-3" /></Button>
                       </div>
-                      <span className="text-sm font-medium">{formatCurrency((item.price - item.discount) * item.quantity)}</span>
+                      <span className="text-sm font-medium tabular-nums">{formatCurrency((item.price - item.discount) * item.quantity)}</span>
                     </div>
                   </div>
                 ))}
@@ -592,7 +656,7 @@ async function handleBarcode(code: string) {
           </div>
 
           {/* Totals + checkout */}
-          <div className="border-t p-3 md:p-4 space-y-2">
+          <div className="shrink-0 space-y-2 border-t p-3 md:p-4">
             <div className={`space-y-1.5 text-sm ${cartOpen ? '' : 'hidden lg:block'}`}>
               <div className="flex justify-between text-muted-foreground"><span>{t('totals.subtotal')}</span><span>{formatCurrency(subtotal)}</span></div>
               <div className="flex items-center gap-2">
@@ -605,7 +669,7 @@ async function handleBarcode(code: string) {
                     <SelectItem value="FIXED_AMOUNT">{t('totals.fixedAmount')}</SelectItem>
                   </SelectContent>
                 </Select>
-                <Input type="number" min="0" max={discountType === 'PERCENTAGE' ? 100 : undefined} step="0.01" value={discount || ''} placeholder="0.00" onChange={e => setDiscount(Number(e.target.value))} className="h-7 flex-1 text-right text-sm" />
+                <Input type="number" min="0" max={discountType === 'PERCENTAGE' ? 100 : undefined} step="0.01" value={discount || ''} placeholder="0.00" onChange={e => setDiscount(Math.max(0, Number(e.target.value) || 0))} className="h-7 flex-1 text-end text-sm" />
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-xs text-muted-foreground">
@@ -624,14 +688,29 @@ async function handleBarcode(code: string) {
 
       {/* Payment modal */}
       <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>{t('payment.completePayment')}</DialogTitle></DialogHeader>
           <div className="space-y-4 mt-2">
-            <div className="text-2xl font-bold text-center">{formatCurrency(total)}</div>
+            <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>{t('totals.subtotal')}</span>
+                <span className="tabular-nums">{formatCurrency(subtotal)}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>{t('totals.discountAmount')}</span>
+                  <span className="tabular-nums">-{formatCurrency(discountAmount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t pt-2 text-base font-semibold">
+                <span>{t('totals.total')}</span>
+                <span className="tabular-nums">{formatCurrency(total)}</span>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               {PAYMENT_METHODS.map((m) => (
-                <button key={m.value} onClick={() => setPaymentMethod(m.value)}
-                  className={`flex items-center gap-2 rounded-lg border p-3 text-sm font-medium transition-colors ${paymentMethod === m.value ? 'border-primary bg-primary/5' : 'hover:bg-accent/50'}`}>
+                <button key={m.value} type="button" aria-pressed={paymentMethod === m.value} onClick={() => setPaymentMethod(m.value)}
+                  className={`flex items-center gap-2 rounded-md border p-3 text-start text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${paymentMethod === m.value ? 'border-primary bg-primary/5' : 'hover:bg-accent/50'}`}>
                   <m.icon className="h-4 w-4" />{m.label}
                 </button>
               ))}
@@ -641,10 +720,11 @@ async function handleBarcode(code: string) {
             {customerId && customerId !== 'walkin' && (
               <div className="space-y-2 border-t pt-3">
                 <div className="flex items-center justify-between text-sm">
-                  <Label>{t('payment.partialPayment')}</Label>
+                  <Label htmlFor="pos-amount-paid">{t('payment.partialPayment')}</Label>
                   <span className="text-xs text-muted-foreground">{t('payment.optional')}</span>
                 </div>
                 <Input
+                  id="pos-amount-paid"
                   type="number"
                   min="0"
                   max={total}
@@ -652,7 +732,7 @@ async function handleBarcode(code: string) {
                   value={amountPaid}
                   onChange={e => setAmountPaid(e.target.value)}
                   placeholder={t('payment.fullAmount', { amount: formatCurrency(total) })}
-                  className="text-sm"
+                  className="text-end text-sm"
                 />
                 {amountPaid && Number(amountPaid) < total && (
                   <div className="text-xs space-y-1">
@@ -672,8 +752,8 @@ async function handleBarcode(code: string) {
             {paymentMethod === 'CASH' && (
               <div className="space-y-2">
                 <div className="space-y-1.5">
-                  <Label>{t('payment.cashReceived')}</Label>
-                  <Input type="number" min="0" step="0.01" value={cashReceived} onChange={e => setCashReceived(e.target.value)} autoFocus />
+                  <Label htmlFor="pos-cash-received">{t('payment.cashReceived')}</Label>
+                  <Input id="pos-cash-received" type="number" min="0" step="0.01" value={cashReceived} onChange={e => setCashReceived(e.target.value)} autoFocus className="text-end" />
                 </div>
                 {Number(cashReceived) > 0 && <div className="flex justify-between text-sm font-medium"><span>{t('payment.change')}</span><span className="text-emerald-500">{formatCurrency(change)}</span></div>}
               </div>
@@ -712,6 +792,7 @@ async function handleBarcode(code: string) {
       <EditCartItemModal
         item={editingItem}
         open={!!editingItem}
+        maxQuantity={editingItem?.imeiDeviceIds?.length ?? (editingItem ? getStock(editingItem.product) : 1)}
         onClose={() => setEditingItem(null)}
         onSave={handleSaveEditedItem}
       />
@@ -724,12 +805,6 @@ async function handleBarcode(code: string) {
         onDelete={handleDeleteHeldSale}
         onHold={handleHoldSale}
         currentCart={cart}
-      />
-
-      <BarcodeScannerDialog
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        onDetected={(code) => { setScannerOpen(false); handleBarcode(code) }}
       />
 
       <Dialog open={!!imeiDialogProduct} onOpenChange={(open) => { if (!open) { setImeiDialogProduct(null); setSelectedImeis([]) } }}>
@@ -763,7 +838,7 @@ async function handleBarcode(code: string) {
                             setSelectedImeis(prev => prev.filter(id => id !== imei.id))
                           }
                         }}
-                        className="h-4 w-4 rounded border-gray-300"
+                        className="h-4 w-4 rounded border-input"
                       />
                       <span className="text-sm font-mono">{imei.imei}</span>
                     </label>

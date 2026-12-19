@@ -79,7 +79,7 @@ export default function RefundsPage() {
             <Select value={state} onValueChange={(v) => { setState(v); setPage(1) }}>
               <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">{t('refundsPage.all')}</SelectItem>
+                <SelectItem value="ALL">{t('filters.status')}</SelectItem>
                 <SelectItem value="active">{t('refundsPage.active')}</SelectItem>
                 <SelectItem value="cancelled">{t('refundHistory.cancelled')}</SelectItem>
               </SelectContent>

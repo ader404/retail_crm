@@ -38,8 +38,12 @@ interface Sale {
   items: SaleItem[]
 }
 
-const STATUS_VARIANTS: Record<string, 'success' | 'destructive' | 'warning' | 'secondary'> = {
-  COMPLETED: 'success', REFUNDED: 'destructive', PARTIALLY_REFUNDED: 'warning', ON_HOLD: 'secondary',
+const STATUS_CLASSES: Record<string, string> = {
+  COMPLETED: 'border-transparent bg-[#16a34a]/10 text-[#15803d] dark:bg-[#22c55e]/15 dark:text-[#86efac]',
+  REFUNDED: 'border-transparent bg-rose-500/10 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+  PARTIALLY_REFUNDED: 'border-transparent bg-amber-500/10 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  ON_HOLD: 'border-transparent bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+  PENDING: 'border-transparent bg-violet-500/10 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
 }
 
 const PAYMENT_STATUS_VARIANTS: Record<string, 'default' | 'destructive' | 'secondary'> = {
@@ -420,7 +424,11 @@ export default function SalesPage() {
                       {t(`paymentStatuses.${sale.paymentStatus}` as any)}
                     </Badge>
                   </TableCell>
-                  <TableCell><Badge variant={STATUS_VARIANTS[sale.status]}>{t(`statuses.${sale.status}` as any)}</Badge></TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={STATUS_CLASSES[sale.status] ?? 'border-transparent bg-muted text-muted-foreground'}>
+                      {t(`statuses.${sale.status}` as any)}
+                    </Badge>
+                  </TableCell>
                   <TableCell className="text-muted-foreground text-xs">{formatDateTime(sale.createdAt)}</TableCell>
                   <TableCell>
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewing(sale)}>
@@ -554,7 +562,7 @@ export default function SalesPage() {
                 <span className="text-muted-foreground">{t('detail.cashier')}</span><span>{viewing.user.name}</span>
                 <span className="text-muted-foreground">{t('detail.payment')}</span><span>{PM_LABELS[viewing.paymentMethod]}</span>
                 <span className="text-muted-foreground">{t('detail.date')}</span><span>{formatDateTime(viewing.createdAt)}</span>
-                <span className="text-muted-foreground">{t('detail.status')}</span><span><Badge variant={STATUS_VARIANTS[viewing.status]}>{t(`statuses.${viewing.status}` as any)}</Badge></span>
+                <span className="text-muted-foreground">{t('detail.status')}</span><span><Badge variant="outline" className={STATUS_CLASSES[viewing.status] ?? 'border-transparent bg-muted text-muted-foreground'}>{t(`statuses.${viewing.status}` as any)}</Badge></span>
                 <span className="text-muted-foreground">{t('detail.paymentStatus')}</span><span><Badge variant={PAYMENT_STATUS_VARIANTS[viewing.paymentStatus] || 'default'}>{t(`paymentStatuses.${viewing.paymentStatus}` as any)}</Badge></span>
               </div>
 

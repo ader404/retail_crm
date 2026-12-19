@@ -3,8 +3,9 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
-import { DollarSign, Download, Filter, FileText } from 'lucide-react'
+import { DollarSign, Download, Filter, FileText, ShoppingCart, Clock } from 'lucide-react'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -162,28 +163,14 @@ export default function RevenuePage() {
 
       <div className="flex-1 p-3 md:p-6 space-y-4">
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-lg border bg-card p-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
-              <DollarSign className="h-4 w-4" />
-              <span>{t('summary.totalRevenue')}</span>
-            </div>
-            <div className="text-2xl font-bold">{formatCurrency(totalRevenue)}</div>
-            <div className="text-xs text-muted-foreground mt-1">{t('summary.salesCount', { count: filteredSales.length })}</div>
-          </div>
-
-          <div className="rounded-lg border bg-card p-4">
-            <div className="text-muted-foreground text-sm mb-1">{t('summary.amountPaid')}</div>
-            <div className="text-2xl font-bold text-green-600">{formatCurrency(totalPaid)}</div>
-            <div className="text-xs text-muted-foreground mt-1">{t('summary.collected')}</div>
-          </div>
-
-          <div className="rounded-lg border bg-card p-4">
-            <div className="text-muted-foreground text-sm mb-1">{t('summary.amountDue')}</div>
-            <div className="text-2xl font-bold text-red-600">{formatCurrency(totalDue)}</div>
-            <div className="text-xs text-muted-foreground mt-1">{t('summary.outstanding')}</div>
-          </div>
-        </div>
+        <MetricStrip
+          className="sm:grid-cols-3"
+          items={[
+            { label: t('summary.totalRevenue'), value: formatCurrency(totalRevenue), sub: t('summary.salesCount', { count: filteredSales.length }), icon: DollarSign },
+            { label: t('summary.amountPaid'), value: formatCurrency(totalPaid), sub: t('summary.collected'), icon: ShoppingCart },
+            { label: t('summary.amountDue'), value: formatCurrency(totalDue), sub: t('summary.outstanding'), icon: Clock },
+          ]}
+        />
 
         {/* Filters */}
         <div className="rounded-lg border bg-card p-4">

@@ -12,7 +12,7 @@
     "next": "Suivant",
     "showingOf": "Affichage de {showing} sur {total} résultats",
     "pageOf": "Page {page} sur {totalPages}",
-    "allCategories": "Toutes les catégories",
+    "allCategories": "Catégories",
     "bulkPurchase": "Achat en gros",
     "scanBarcodePlaceholder": "Scanner un code-barres...",
     "scanWithCamera": "Scanner avec la caméra",

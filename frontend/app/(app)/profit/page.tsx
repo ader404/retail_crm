@@ -3,8 +3,9 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { TrendingUp, Download, Filter, ChevronDown, ChevronRight } from 'lucide-react'
+import { TrendingUp, Download, Filter, ChevronDown, ChevronRight, DollarSign, Receipt, ShoppingCart } from 'lucide-react'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -122,40 +123,15 @@ export default function ProfitPage() {
 
       <div className="flex-1 p-3 md:p-6 space-y-4">
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div className="rounded-lg border bg-card p-4">
-            <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
-              <TrendingUp className="h-4 w-4" />
-              <span>Total Profit</span>
-            </div>
-            <div className="text-2xl font-bold text-green-600">
-              {formatCurrency(data?.totalProfit || 0)}
-            </div>
-            <div className="text-xs text-muted-foreground mt-1">
-              Margin: {(data?.profitMargin || 0).toFixed(1)}%
-            </div>
-          </div>
-
-          <div className="rounded-lg border bg-card p-4">
-            <div className="text-muted-foreground text-sm mb-1">Total Revenue</div>
-            <div className="text-2xl font-bold">{formatCurrency(data?.totalRevenue || 0)}</div>
-            <div className="text-xs text-muted-foreground mt-1">{filteredSales.length} sales</div>
-          </div>
-
-          <div className="rounded-lg border bg-card p-4">
-            <div className="text-muted-foreground text-sm mb-1">Total Cost</div>
-            <div className="text-2xl font-bold text-red-600">{formatCurrency(data?.totalCost || 0)}</div>
-            <div className="text-xs text-muted-foreground mt-1">Cost of goods sold</div>
-          </div>
-
-          <div className="rounded-lg border bg-card p-4">
-            <div className="text-muted-foreground text-sm mb-1">Avg Profit/Sale</div>
-            <div className="text-2xl font-bold">
-              {filteredSales.length > 0 ? formatCurrency((data?.totalProfit || 0) / filteredSales.length) : formatCurrency(0)}
-            </div>
-            <div className="text-xs text-muted-foreground mt-1">Per transaction</div>
-          </div>
-        </div>
+        <MetricStrip
+          className="sm:grid-cols-2 lg:grid-cols-4"
+          items={[
+            { label: 'Total Profit', value: formatCurrency(data?.totalProfit || 0), sub: `Margin: ${(data?.profitMargin || 0).toFixed(1)}%`, icon: TrendingUp },
+            { label: 'Total Revenue', value: formatCurrency(data?.totalRevenue || 0), sub: `${filteredSales.length} sales`, icon: DollarSign },
+            { label: 'Total Cost', value: formatCurrency(data?.totalCost || 0), sub: 'Cost of goods sold', icon: Receipt },
+            { label: 'Avg Profit/Sale', value: filteredSales.length > 0 ? formatCurrency((data?.totalProfit || 0) / filteredSales.length) : formatCurrency(0), sub: 'Per transaction', icon: ShoppingCart },
+          ]}
+        />
 
         {/* Filters */}
         <div className="rounded-lg border bg-card p-4">

@@ -48,22 +48,25 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex">
+    <div className="relative isolate min-h-screen flex overflow-hidden bg-background">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 login-backdrop" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 login-grid opacity-70 dark:opacity-50" />
+
       {/* Left Side - Form */}
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-background">
+      <div className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8 bg-background/55 backdrop-blur-xl">
         <div className="max-w-md w-full space-y-8">
           {/* Logo and Title */}
           <div className="text-center">
             <div className="inline-flex items-center justify-center mb-6">
-              <div className="h-16 w-16 bg-white rounded-2xl flex items-center justify-center shadow-lg border border-border">
+              <div className="h-14 w-14 bg-white rounded-md flex items-center justify-center border border-border">
                 <img
                   src="/Logo.svg?v=2"
                   alt="ADERUIX"
-                  className="w-12 h-12 object-contain"
+                  className="w-10 h-10 object-contain"
                 />
               </div>
             </div>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
               {t('welcomeBack')}
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -76,7 +79,7 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Error Message */}
               {error && (
-                <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-4">
+                <div className="rounded-md bg-destructive/10 border border-destructive/20 p-3" role="alert">
                   <div className="flex items-center gap-2">
                     <div className="h-4 w-4 rounded-full bg-destructive/20 flex items-center justify-center">
                       <div className="h-2 w-2 rounded-full bg-destructive" />
@@ -104,8 +107,9 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="block w-full pl-11 pr-4 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all text-foreground placeholder:text-muted-foreground"
+                    className="block h-11 w-full pl-11 pr-4 bg-background border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring text-foreground placeholder:text-muted-foreground"
                     placeholder={t('emailPlaceholder')}
+                    autoComplete="email"
                     disabled={loading}
                   />
                 </div>
@@ -129,14 +133,16 @@ export default function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="block w-full pl-11 pr-12 py-3 bg-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all text-foreground placeholder:text-muted-foreground"
+                    className="block h-11 w-full pl-11 pr-12 bg-background border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring text-foreground placeholder:text-muted-foreground"
                     placeholder={t('passwordPlaceholder')}
+                    autoComplete="current-password"
                     disabled={loading}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-4 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     disabled={loading}
                   >
                     {showPassword ? (
@@ -172,7 +178,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="group relative w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+                className="group relative w-full h-11 flex justify-center items-center gap-2 px-4 rounded-md text-sm font-medium text-primary-foreground bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {loading ? (
                   <>
@@ -217,26 +223,23 @@ export default function LoginPage() {
       </div>
 
       {/* Right Side - Branding */}
-      <div className="hidden lg:flex lg:flex-1 bg-gradient-to-br from-primary/5 via-primary/10 to-primary/5 relative overflow-hidden">
-        <div className="absolute inset-0 bg-grid-white/5" style={{
-          backgroundImage: 'linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px), linear-gradient(to bottom, hsl(var(--border)) 1px, transparent 1px)',
-          backgroundSize: '4rem 4rem'
-        }} />
-
+      <div className="hidden lg:flex lg:flex-1 relative overflow-hidden border-l border-border bg-muted/20">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 login-grid opacity-70 dark:opacity-40" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-[12%] h-[28rem] w-[28rem] rounded-full bg-primary/10 blur-3xl" />
         <div className="relative z-10 flex flex-col items-center justify-center w-full px-16">
           <div className="max-w-lg space-y-8 text-center">
             <div className="inline-flex items-center justify-center">
-              <div className="h-24 w-24 bg-white rounded-3xl flex items-center justify-center shadow-2xl border border-border">
+              <div className="h-20 w-20 bg-white rounded-md flex items-center justify-center border border-border">
                 <img
                   src="/Logo.svg?v=2"
                   alt="ADERUIX"
-                  className="w-16 h-16 object-contain"
+                  className="w-14 h-14 object-contain"
                 />
               </div>
             </div>
 
             <div className="space-y-4">
-              <h1 className="text-4xl font-bold tracking-tight text-foreground">
+              <h1 className="text-3xl font-semibold tracking-tight text-foreground">
                 {t('brandTitle')}
               </h1>
               <p className="text-lg text-muted-foreground leading-relaxed">
@@ -261,9 +264,6 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Decorative Elements */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-primary/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-primary/10 rounded-full blur-3xl" />
       </div>
     </div>
   );

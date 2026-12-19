@@ -12,7 +12,7 @@
     "next": "Next",
     "showingOf": "Showing {showing} of {total} results",
     "pageOf": "Page {page} of {totalPages}",
-    "allCategories": "All categories",
+    "allCategories": "Categories",
     "bulkPurchase": "Bulk Purchase",
     "scanBarcodePlaceholder": "Scan barcode...",
     "scanWithCamera": "Scan with Camera",

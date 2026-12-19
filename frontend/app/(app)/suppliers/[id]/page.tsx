@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { ArrowLeft, DollarSign, FileText, CreditCard, Package, Receipt, MoreVertical, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -278,40 +279,14 @@ export default function SupplierDetailPage({ params }: { params: { id: string } 
         </Card>
 
         {/* Financial Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.summary.outstandingBalance')}</CardTitle>
-              <Receipt className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{formatCurrency(outstandingBalance)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.summary.amountPayable')}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.summary.totalPaid')}</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-emerald-600">{formatCurrency(supplier.totalPaid)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.summary.allTime')}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.summary.productsSupplied')}</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{supplier.products.length}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.summary.activeProducts')}</p>
-            </CardContent>
-          </Card>
-        </div>
+        <MetricStrip
+          className="md:grid-cols-2 lg:grid-cols-3"
+          items={[
+            { label: t('detail.summary.outstandingBalance'), value: formatCurrency(outstandingBalance), sub: t('detail.summary.amountPayable'), icon: Receipt },
+            { label: t('detail.summary.totalPaid'), value: formatCurrency(supplier.totalPaid), sub: t('detail.summary.allTime'), icon: DollarSign },
+            { label: t('detail.summary.productsSupplied'), value: supplier.products.length, sub: t('detail.summary.activeProducts'), icon: Package },
+          ]}
+        />
 
         {/* Products Supplied */}
         <Card>

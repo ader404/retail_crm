@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 import { TrendingUp, ShoppingCart, Receipt, Package, DollarSign, AlertCircle, Download, FileText } from 'lucide-react'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -36,7 +37,13 @@ type Tab =
   | 'payables'
   | 'cheques'
 
-const PIE_COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#f97316','#64748b']
+const PIE_COLORS = [
+  'hsl(var(--chart-1))',
+  'hsl(var(--chart-2))',
+  'hsl(var(--chart-3))',
+  'hsl(var(--chart-4))',
+  'hsl(var(--chart-5))',
+]
 
 const today = new Date()
 const currentYear = today.getFullYear()
@@ -307,7 +314,7 @@ export default function ReportsPage() {
   return (
     <div className="flex flex-col flex-1">
       <Header title={t('pageTitle')} />
-      <div className="flex-1 p-6 space-y-6">
+      <div className="flex-1 p-4 md:p-7 space-y-6">
 
         {/* Tabs */}
         <div className="flex gap-1 border-b overflow-x-auto scrollbar-hide">
@@ -349,23 +356,15 @@ export default function ReportsPage() {
         {tab === 'overview' && (
           <>
             {/* KPI cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { label: t('overview.kpis.totalRevenue'), value: formatCurrency(sales?.totalRevenue ?? 0), sub: t('overview.kpis.salesCount', { count: sales?.totalSales ?? 0 }), icon: TrendingUp, color: 'text-emerald-500' },
-                { label: t('overview.kpis.totalExpenses'), value: formatCurrency(expenses?.totalExpenses ?? 0), sub: t('overview.kpis.entriesCount', { count: expenses?.count ?? 0 }), icon: Receipt, color: 'text-rose-500' },
-                { label: t('overview.kpis.netProfit'), value: formatCurrency(profit), sub: profit >= 0 ? t('overview.kpis.profitable') : t('overview.kpis.loss'), icon: TrendingUp, color: profit >= 0 ? 'text-emerald-500' : 'text-rose-500' },
-                { label: t('overview.kpis.avgSaleValue'), value: formatCurrency(sales?.avgSaleValue ?? 0), sub: t('overview.kpis.perTransaction'), icon: ShoppingCart, color: 'text-blue-500' },
-              ].map(card => (
-                <div key={card.label} className="rounded-lg border bg-card p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-muted-foreground">{card.label}</span>
-                    <card.icon className={`h-4 w-4 ${card.color}`} />
-                  </div>
-                  <p className="text-2xl font-bold">{card.value}</p>
-                  <p className="text-xs text-muted-foreground mt-1">{card.sub}</p>
-                </div>
-              ))}
-            </div>
+            <MetricStrip
+              className="lg:grid-cols-4"
+              items={[
+                { label: t('overview.kpis.totalRevenue'), value: formatCurrency(sales?.totalRevenue ?? 0), sub: t('overview.kpis.salesCount', { count: sales?.totalSales ?? 0 }), icon: DollarSign },
+                { label: t('overview.kpis.totalExpenses'), value: formatCurrency(expenses?.totalExpenses ?? 0), sub: t('overview.kpis.entriesCount', { count: expenses?.count ?? 0 }), icon: Receipt },
+                { label: t('overview.kpis.netProfit'), value: formatCurrency(profit), sub: profit >= 0 ? t('overview.kpis.profitable') : t('overview.kpis.loss'), icon: TrendingUp },
+                { label: t('overview.kpis.avgSaleValue'), value: formatCurrency(sales?.avgSaleValue ?? 0), sub: t('overview.kpis.perTransaction'), icon: ShoppingCart },
+              ]}
+            />
 
             {/* Daily Sales + Expenses by Category */}
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -373,7 +372,7 @@ export default function ReportsPage() {
                 <p className="text-sm font-medium mb-4">{t('overview.dailyRevenue')}</p>
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={sales?.byDay ?? []} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <CartesianGrid strokeDasharray="0" stroke="hsl(var(--border))" />
                     <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={d => d.slice(5)} />
                     <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={v => formatCurrency(v).replace(/\.00$/, '')} />
                     <Tooltip formatter={(v: number) => formatCurrency(v)} labelFormatter={l => `${tc('common.date')}: ${l}`} contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8, fontSize: 12 }} />
@@ -410,13 +409,13 @@ export default function ReportsPage() {
               </div>
               <ResponsiveContainer width="100%" height={240}>
                 <BarChart data={monthly} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <CartesianGrid strokeDasharray="0" stroke="hsl(var(--border))" />
                   <XAxis dataKey="month" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={v => formatCurrency(v).replace(/\.00$/, '')} />
                   <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8, fontSize: 12 }} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="revenue" name={t('overview.chartLegend.revenue')} fill="#6366f1" radius={[4,4,0,0]} />
-                  <Bar dataKey="expenses" name={t('overview.chartLegend.expenses')} fill="#f43f5e" radius={[4,4,0,0]} />
+                  <Bar dataKey="revenue" name={t('overview.chartLegend.revenue')} fill="hsl(var(--chart-2))" radius={[4,4,0,0]} />
+                  <Bar dataKey="expenses" name={t('overview.chartLegend.expenses')} fill="hsl(var(--chart-5))" radius={[4,4,0,0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -432,7 +431,7 @@ export default function ReportsPage() {
                       <XAxis type="number" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={v => formatCurrency(v).replace(/\.00$/, '')} />
                       <YAxis type="category" dataKey="productName" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} width={90} />
                       <Tooltip formatter={(v: number) => formatCurrency(v)} contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: 8, fontSize: 12 }} />
-                      <Bar dataKey="revenue" fill="#8b5cf6" radius={[0,4,4,0]} />
+                      <Bar dataKey="revenue" fill="hsl(var(--chart-2))" radius={[0,4,4,0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : <div className="h-[240px] flex items-center justify-center text-muted-foreground text-sm"><Package className="h-5 w-5 mr-2 opacity-40" />{t('overview.noSalesData')}</div>}
@@ -505,29 +504,14 @@ export default function ReportsPage() {
               </DropdownMenu>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('profit.totalRevenue')}</span>
-                  <TrendingUp className="h-4 w-4 text-emerald-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(profitData.reduce((s: number, p: any) => s + p.revenue, 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('profit.totalCost')}</span>
-                  <Receipt className="h-4 w-4 text-rose-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(profitData.reduce((s: number, p: any) => s + p.cost, 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('profit.totalProfit')}</span>
-                  <DollarSign className="h-4 w-4 text-blue-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(profitData.reduce((s: number, p: any) => s + p.profit, 0))}</p>
-              </div>
-            </div>
+            <MetricStrip
+              className="lg:grid-cols-3"
+              items={[
+                { label: t('profit.totalRevenue'), value: formatCurrency(profitData.reduce((s: number, p: any) => s + p.revenue, 0)), icon: TrendingUp },
+                { label: t('profit.totalCost'), value: formatCurrency(profitData.reduce((s: number, p: any) => s + p.cost, 0)), icon: Receipt },
+                { label: t('profit.totalProfit'), value: formatCurrency(profitData.reduce((s: number, p: any) => s + p.profit, 0)), icon: DollarSign },
+              ]}
+            />
 
             <div className="rounded-lg border bg-card overflow-x-auto">
               <Table>
@@ -607,31 +591,14 @@ export default function ReportsPage() {
               </DropdownMenu>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('receivables.totalOutstanding')}</span>
-                  <AlertCircle className="h-4 w-4 text-amber-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(receivables.reduce((s: number, r: any) => s + r.balance, 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('receivables.numberOfCustomers')}</span>
-                  <ShoppingCart className="h-4 w-4 text-blue-500" />
-                </div>
-                <p className="text-2xl font-bold">{receivables.length}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('receivables.avgBalance')}</span>
-                  <DollarSign className="h-4 w-4 text-purple-500" />
-                </div>
-                <p className="text-2xl font-bold">
-                  {formatCurrency(receivables.length > 0 ? receivables.reduce((s: number, r: any) => s + r.balance, 0) / receivables.length : 0)}
-                </p>
-              </div>
-            </div>
+            <MetricStrip
+              className="lg:grid-cols-3"
+              items={[
+                { label: t('receivables.totalOutstanding'), value: formatCurrency(receivables.reduce((s: number, r: any) => s + r.balance, 0)), icon: AlertCircle },
+                { label: t('receivables.numberOfCustomers'), value: receivables.length, icon: ShoppingCart },
+                { label: t('receivables.avgBalance'), value: formatCurrency(receivables.length > 0 ? receivables.reduce((s: number, r: any) => s + r.balance, 0) / receivables.length : 0), icon: DollarSign },
+              ]}
+            />
 
             <div className="rounded-lg border bg-card overflow-x-auto">
               <Table>
@@ -705,31 +672,14 @@ export default function ReportsPage() {
               </DropdownMenu>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('payables.totalOutstanding')}</span>
-                  <AlertCircle className="h-4 w-4 text-rose-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(payables.reduce((s: number, p: any) => s + p.balance, 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('payables.numberOfSuppliers')}</span>
-                  <Package className="h-4 w-4 text-blue-500" />
-                </div>
-                <p className="text-2xl font-bold">{payables.length}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('payables.avgBalance')}</span>
-                  <DollarSign className="h-4 w-4 text-purple-500" />
-                </div>
-                <p className="text-2xl font-bold">
-                  {formatCurrency(payables.length > 0 ? payables.reduce((s: number, p: any) => s + p.balance, 0) / payables.length : 0)}
-                </p>
-              </div>
-            </div>
+            <MetricStrip
+              className="lg:grid-cols-3"
+              items={[
+                { label: t('payables.totalOutstanding'), value: formatCurrency(payables.reduce((s: number, p: any) => s + p.balance, 0)), icon: AlertCircle },
+                { label: t('payables.numberOfSuppliers'), value: payables.length, icon: Package },
+                { label: t('payables.avgBalance'), value: formatCurrency(payables.length > 0 ? payables.reduce((s: number, p: any) => s + p.balance, 0) / payables.length : 0), icon: DollarSign },
+              ]}
+            />
 
             <div className="rounded-lg border bg-card overflow-x-auto">
               <Table>
@@ -809,36 +759,15 @@ export default function ReportsPage() {
               </DropdownMenu>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('loans.totalLoaned')}</span>
-                  <DollarSign className="h-4 w-4 text-blue-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(loansReport.reduce((s: number, l: any) => s + l.amount, 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('loans.totalPaid')}</span>
-                  <TrendingUp className="h-4 w-4 text-emerald-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(loansReport.reduce((s: number, l: any) => s + l.paidAmount, 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('loans.outstanding')}</span>
-                  <AlertCircle className="h-4 w-4 text-amber-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(loansReport.reduce((s: number, l: any) => s + (l.amount - l.paidAmount), 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('loans.activeLoans')}</span>
-                  <Receipt className="h-4 w-4 text-purple-500" />
-                </div>
-                <p className="text-2xl font-bold">{loansReport.filter((l: any) => l.status === 'ACTIVE').length}</p>
-              </div>
-            </div>
+            <MetricStrip
+              className="lg:grid-cols-4"
+              items={[
+                { label: t('loans.totalLoaned'), value: formatCurrency(loansReport.reduce((s: number, l: any) => s + l.amount, 0)), icon: DollarSign },
+                { label: t('loans.totalPaid'), value: formatCurrency(loansReport.reduce((s: number, l: any) => s + l.paidAmount, 0)), icon: TrendingUp },
+                { label: t('loans.outstanding'), value: formatCurrency(loansReport.reduce((s: number, l: any) => s + (l.amount - l.paidAmount), 0)), icon: AlertCircle },
+                { label: t('loans.activeLoans'), value: loansReport.filter((l: any) => l.status === 'ACTIVE').length, icon: Receipt },
+              ]}
+            />
 
             <div className="rounded-lg border bg-card overflow-x-auto">
               <Table>
@@ -931,36 +860,15 @@ export default function ReportsPage() {
               </DropdownMenu>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('purchases.totalOrders')}</span>
-                  <Package className="h-4 w-4 text-blue-500" />
-                </div>
-                <p className="text-2xl font-bold">{purchasesReport.length}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('purchases.totalValue')}</span>
-                  <DollarSign className="h-4 w-4 text-emerald-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(purchasesReport.reduce((s: number, p: any) => s + p.totalAmount, 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('purchases.totalPaid')}</span>
-                  <TrendingUp className="h-4 w-4 text-purple-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(purchasesReport.reduce((s: number, p: any) => s + p.paidAmount, 0))}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('purchases.amountDue')}</span>
-                  <AlertCircle className="h-4 w-4 text-amber-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(purchasesReport.reduce((s: number, p: any) => s + (p.totalAmount - p.paidAmount), 0))}</p>
-              </div>
-            </div>
+            <MetricStrip
+              className="lg:grid-cols-4"
+              items={[
+                { label: t('purchases.totalOrders'), value: purchasesReport.length, icon: Package },
+                { label: t('purchases.totalValue'), value: formatCurrency(purchasesReport.reduce((s: number, p: any) => s + p.totalAmount, 0)), icon: DollarSign },
+                { label: t('purchases.totalPaid'), value: formatCurrency(purchasesReport.reduce((s: number, p: any) => s + p.paidAmount, 0)), icon: TrendingUp },
+                { label: t('purchases.amountDue'), value: formatCurrency(purchasesReport.reduce((s: number, p: any) => s + (p.totalAmount - p.paidAmount), 0)), icon: AlertCircle },
+              ]}
+            />
 
             <div className="rounded-lg border bg-card overflow-x-auto">
               <Table>
@@ -1011,42 +919,22 @@ export default function ReportsPage() {
         {/* Cash Flow Tab */}
         {tab === 'cashflow' && (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('cashflow.cashInflow')}</span>
-                  <TrendingUp className="h-4 w-4 text-emerald-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(cashflowData?.totalInflow ?? 0)}</p>
-                <p className="text-xs text-muted-foreground mt-1">{t('cashflow.cashInflowSub')}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('cashflow.cashOutflow')}</span>
-                  <Receipt className="h-4 w-4 text-rose-500" />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency(cashflowData?.totalOutflow ?? 0)}</p>
-                <p className="text-xs text-muted-foreground mt-1">{t('cashflow.cashOutflowSub')}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-muted-foreground">{t('cashflow.netCashFlow')}</span>
-                  <DollarSign className={`h-4 w-4 ${(cashflowData?.totalInflow ?? 0) - (cashflowData?.totalOutflow ?? 0) >= 0 ? 'text-emerald-500' : 'text-rose-500'}`} />
-                </div>
-                <p className="text-2xl font-bold">{formatCurrency((cashflowData?.totalInflow ?? 0) - (cashflowData?.totalOutflow ?? 0))}</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {(cashflowData?.totalInflow ?? 0) - (cashflowData?.totalOutflow ?? 0) >= 0 ? t('cashflow.positive') : t('cashflow.negative')}
-                </p>
-              </div>
-            </div>
+            <MetricStrip
+              className="lg:grid-cols-3"
+              items={[
+                { label: t('cashflow.cashInflow'), value: formatCurrency(cashflowData?.totalInflow ?? 0), sub: t('cashflow.cashInflowSub'), icon: TrendingUp },
+                { label: t('cashflow.cashOutflow'), value: formatCurrency(cashflowData?.totalOutflow ?? 0), sub: t('cashflow.cashOutflowSub'), icon: Receipt },
+                { label: t('cashflow.netCashFlow'), value: formatCurrency((cashflowData?.totalInflow ?? 0) - (cashflowData?.totalOutflow ?? 0)), sub: (cashflowData?.totalInflow ?? 0) - (cashflowData?.totalOutflow ?? 0) >= 0 ? t('cashflow.positive') : t('cashflow.negative'), icon: DollarSign },
+              ]}
+            />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="rounded-lg border bg-card p-4">
                 <p className="text-sm font-medium mb-4">{t('cashflow.inflowBreakdown')}</p>
                 <div className="space-y-3">
                   {[
-                    { key: 'customerPayments', label: t('cashflow.customerPayments'), value: cashflowData?.customerPayments ?? 0, color: '#6366f1' },
-                    { key: 'loanRepayments', label: t('cashflow.loanRepayments'), value: cashflowData?.loanRepayments ?? 0, color: '#ec4899' },
+                    { key: 'customerPayments', label: t('cashflow.customerPayments'), value: cashflowData?.customerPayments ?? 0, color: 'hsl(var(--chart-1))' },
+                    { key: 'loanRepayments', label: t('cashflow.loanRepayments'), value: cashflowData?.loanRepayments ?? 0, color: 'hsl(var(--chart-2))' },
                   ].map((item) => {
                     const total = (cashflowData?.totalInflow ?? 0)
                     const pct = total > 0 ? ((item.value / total) * 100).toFixed(0) : 0
@@ -1069,8 +957,8 @@ export default function ReportsPage() {
                 <p className="text-sm font-medium mb-4">{t('cashflow.outflowBreakdown')}</p>
                 <div className="space-y-3">
                   {[
-                    { key: 'expenses', label: t('cashflow.expenses'), value: cashflowData?.expenses ?? 0, color: '#10b981' },
-                    { key: 'supplierPayments', label: t('cashflow.supplierPayments'), value: cashflowData?.supplierPayments ?? 0, color: '#3b82f6' },
+                    { key: 'expenses', label: t('cashflow.expenses'), value: cashflowData?.expenses ?? 0, color: 'hsl(var(--chart-4))' },
+                    { key: 'supplierPayments', label: t('cashflow.supplierPayments'), value: cashflowData?.supplierPayments ?? 0, color: 'hsl(var(--chart-3))' },
                   ].map((item) => {
                     const total = (cashflowData?.totalOutflow ?? 0)
                     const pct = total > 0 ? ((item.value / total) * 100).toFixed(0) : 0

@@ -2,7 +2,7 @@
   "title": "Expenses",
   "searchPlaceholder": "Search description...",
   "categoryPlaceholder": "Category",
-  "allCategories": "All categories",
+  "allCategories": "Categories",
   "total": "Total",
   "addExpense": "Add Expense",
   "categories": {

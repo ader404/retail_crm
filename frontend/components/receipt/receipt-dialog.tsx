@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import api from '@/lib/api'
 import { formatCurrency } from '@/lib/utils'
 import { ReceiptContent, getItemImeis, ReceiptSale, ReceiptSettings, ReceiptTranslations } from './receipt-content'
-import { ReceiptContentA5 } from './receipt-content-a5'
+import { ReceiptContentA4 } from './receipt-content-a4'
 
 import enReceipt from '@/i18n/translations/en/receipt.json'
 import frReceipt from '@/i18n/translations/fr/receipt.json'
@@ -20,7 +20,7 @@ interface ReceiptDialogProps {
   onClose: () => void
 }
 
-type ReceiptFormat = 'standard' | 'a5'
+type ReceiptFormat = 'standard' | 'a4'
 
 const DEFAULT_SETTINGS: ReceiptSettings = {
   companyName: 'My Store',
@@ -102,7 +102,8 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
   function handlePrint() {
     const node = receiptRef.current
     if (!node) return
-    const width = format === 'a5' ? 700 : 420
+    const isA4 = format === 'a4'
+    const width = isA4 ? 1000 : 420
     const printWindow = window.open('', '_blank', `width=${width},height=700`)
     if (!printWindow) { toast.error(translations.popupsBlocked); return }
 
@@ -113,7 +114,8 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
         return el.outerHTML
       })
       .join('\n')
-    const pageSize = format === 'a5' ? 'A5' : '80mm auto'
+    const pageSize = isA4 ? 'A4 portrait' : '80mm auto'
+    const pageMargin = isA4 ? '12mm' : '4mm'
     const dir = document.documentElement.dir || 'ltr'
 
     printWindow.document.write(`<!DOCTYPE html>
@@ -123,10 +125,11 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
           <title>${sale?.invoiceNumber ?? 'Receipt'}</title>
           ${styles}
           <style>
-            @page { size: ${pageSize}; margin: 4mm; }
+            @page { size: ${pageSize}; margin: ${pageMargin}; }
             html, body { margin: 0; padding: 0; background: #fff; }
             body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             body > div { margin: 0 auto; }
+            @media print { tr { break-inside: avoid; } }
           </style>
         </head>
         <body>${node.outerHTML}</body>
@@ -151,11 +154,16 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
     if (!node) return null
     const { default: html2canvas } = await import('html2canvas')
     const { jsPDF } = await import('jspdf')
+    const isA4 = format === 'a4'
     // Render an unclipped copy outside the dialog's scroll container
     const holder = document.createElement('div')
-    holder.style.cssText = 'position:fixed;left:-10000px;top:0;background:#fff;overflow:visible;height:auto;'
+    holder.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;overflow:visible;height:auto;${isA4 ? 'width:700px;' : ''}`
     const clone = node.cloneNode(true) as HTMLElement
     clone.style.margin = '0'
+    if (isA4) {
+      clone.style.width = '700px'
+      clone.style.maxWidth = 'none'
+    }
     holder.appendChild(clone)
     document.body.appendChild(holder)
     const render = (skipImages: boolean) =>
@@ -187,6 +195,23 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
       holder.remove()
     }
     const imgData = canvas.toDataURL('image/png')
+    if (isA4) {
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
+      const margin = 12
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const pageHeight = pdf.internal.pageSize.getHeight()
+      const imageWidth = pageWidth - margin * 2
+      const imageHeight = canvas.height / canvas.width * imageWidth
+      const printableHeight = pageHeight - margin * 2
+
+      for (let offset = 0; offset < imageHeight; offset += printableHeight) {
+        if (offset > 0) pdf.addPage()
+        pdf.addImage(imgData, 'PNG', margin, margin - offset, imageWidth, imageHeight)
+      }
+
+      return pdf.output('blob')
+    }
+
     const w = canvas.width / 2
     const h = canvas.height / 2
     const pdf = new jsPDF({ unit: 'px', format: [w, h], orientation: w > h ? 'landscape' : 'portrait' })
@@ -245,7 +270,7 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
 
   return (
     <Dialog open={!!sale} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className={format === 'a4' ? 'w-[calc(100vw-2rem)] sm:max-w-3xl' : 'max-w-md'}>
         <DialogHeader><DialogTitle>{translations.dialogTitle}</DialogTitle></DialogHeader>
         {sale && (
           <div className="space-y-4">
@@ -253,6 +278,8 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">{formatTranslations.format}:</span>
               <Button
+                type="button"
+                aria-pressed={format === 'standard'}
                 variant={format === 'standard' ? 'default' : 'outline'}
                 size="sm"
                 className="h-7 text-xs"
@@ -261,18 +288,20 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
                 {formatTranslations.standardReceipt}
               </Button>
               <Button
-                variant={format === 'a5' ? 'default' : 'outline'}
+                type="button"
+                aria-pressed={format === 'a4'}
+                variant={format === 'a4' ? 'default' : 'outline'}
                 size="sm"
                 className="h-7 text-xs"
-                onClick={() => setFormat('a5')}
+                onClick={() => setFormat('a4')}
               >
-                {formatTranslations.a5Receipt}
+                {formatTranslations.a4Receipt}
               </Button>
             </div>
 
-            <div className="rounded-lg border overflow-hidden max-h-[50vh] overflow-y-auto flex justify-center">
-              {format === 'a5' ? (
-                <ReceiptContentA5 ref={receiptRef} sale={sale} settings={settings} translations={translations} />
+            <div className="flex max-h-[60vh] w-full justify-center overflow-auto rounded-md border bg-white p-2">
+              {format === 'a4' ? (
+                <ReceiptContentA4 ref={receiptRef} sale={sale} settings={settings} translations={translations} />
               ) : (
                 <ReceiptContent ref={receiptRef} sale={sale} settings={settings} translations={translations} />
               )}

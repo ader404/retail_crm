@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { ArrowLeft, ShoppingCart, DollarSign, CreditCard, RefreshCw, FileText } from 'lucide-react'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -96,7 +97,7 @@ export default function CustomerHistoryPage({ params }: { params: { id: string }
       case 'REFUND': return 'text-orange-600'
       case 'LOAN_CREATED': return 'text-purple-600'
       case 'LOAN_PAYMENT': return 'text-emerald-600'
-      default: return 'text-gray-600'
+      default: return 'text-muted-foreground'
     }
   }
 
@@ -142,52 +143,16 @@ export default function CustomerHistoryPage({ params }: { params: { id: string }
         </Card>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('history.summary.totalSales')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(history.summary.totalSales)}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('history.summary.totalPayments')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-emerald-600">{formatCurrency(history.summary.totalPayments)}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('history.summary.totalRefunds')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-orange-600">{formatCurrency(history.summary.totalRefunds)}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('history.summary.totalLoans')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-purple-600">{formatCurrency(history.summary.totalLoans)}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('history.summary.currentDebt')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{formatCurrency(history.summary.currentDebt)}</div>
-            </CardContent>
-          </Card>
-        </div>
+        <MetricStrip
+          className="md:grid-cols-3 lg:grid-cols-5"
+          items={[
+            { label: t('history.summary.totalSales'), value: formatCurrency(history.summary.totalSales), icon: ShoppingCart },
+            { label: t('history.summary.totalPayments'), value: formatCurrency(history.summary.totalPayments), icon: DollarSign },
+            { label: t('history.summary.totalRefunds'), value: formatCurrency(history.summary.totalRefunds), icon: RefreshCw },
+            { label: t('history.summary.totalLoans'), value: formatCurrency(history.summary.totalLoans), icon: CreditCard },
+            { label: t('history.summary.currentDebt'), value: formatCurrency(history.summary.currentDebt), icon: FileText },
+          ]}
+        />
 
         {/* Activity Timeline */}
         <Card>

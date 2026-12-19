@@ -10,7 +10,10 @@
     "scanWithCamera": "Scanner avec la caméra",
     "loading": "Chargement des produits...",
     "noResults": "Aucun produit trouvé",
-    "noProducts": "Aucun produit disponible"
+    "noProducts": "Aucun produit disponible",
+    "loadError": "Impossible de charger les produits. Vérifiez votre connexion puis réessayez.",
+    "retry": "Réessayer",
+    "clearSearch": "Effacer la recherche"
   },
   "product": {
     "out": "Épuisé",
@@ -19,7 +22,11 @@
   "cart": {
     "title": "Panier",
     "items": "{count} articles",
-    "empty": "Le panier est vide"
+    "empty": "Le panier est vide",
+    "editItem": "Modifier {product}",
+    "removeItem": "Supprimer {product}",
+    "increaseQuantity": "Augmenter la quantité de {product}",
+    "decreaseQuantity": "Diminuer la quantité de {product}"
   },
   "totals": {
     "subtotal": "Sous-total",
@@ -73,8 +80,8 @@
     "nameRequired": "Le nom du client est requis"
   },
   "productFilters": {
-    "allCategories": "Toutes les catégories",
-    "allBrands": "Toutes les marques",
+    "allCategories": "Catégories",
+    "allBrands": "Marques",
     "category": "Catégorie",
     "brand": "Marque",
     "resetFilters": "Réinitialiser"
@@ -116,7 +123,8 @@
     "deviceNotFound": "Appareil non trouvé",
     "alreadySold": "Cet appareil a déjà été vendu",
     "invalidImei": "L'IMEI doit comporter 15 chiffres",
-    "productNotFound": "Produit non trouvé"
+    "productNotFound": "Produit non trouvé",
+    "enterValidImei": "Entrez l'IMEI complet ou au moins ses 4 derniers chiffres"
   },
   "toast": {
     "saleCompleted": "Vente {invoiceNumber} finalisée !",

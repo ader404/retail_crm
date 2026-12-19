@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 import { ArrowDownToLine, ArrowUpFromLine, Clock, AlertTriangle, CheckCircle, XCircle, Landmark } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,13 @@ import api from '@/lib/api'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { exportTableToCSV, formatCurrencyForExport, formatDateForExport } from '@/lib/export'
 
-const PIE_COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#f97316','#64748b']
+const PIE_COLORS = [
+  'hsl(var(--chart-1))',
+  'hsl(var(--chart-2))',
+  'hsl(var(--chart-3))',
+  'hsl(var(--chart-4))',
+  'hsl(var(--chart-5))',
+]
 
 const STATUS_VARIANTS: Record<string, 'default' | 'destructive' | 'warning' | 'secondary' | 'success'> = {
   PENDING: 'secondary',
@@ -182,68 +189,17 @@ export default function ChequeReports({ dateFrom, dateTo }: ChequeReportsProps) 
       {/* Overview Tab */}
       {subTab === 'overview' && summary && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{t('summary.incoming')}</CardTitle>
-                <ArrowDownToLine className="h-4 w-4 text-emerald-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(summary.incoming.total)}</div>
-                <p className="text-xs text-muted-foreground">{summary.incoming.count} {t('summary.count')}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{t('summary.outgoing')}</CardTitle>
-                <ArrowUpFromLine className="h-4 w-4 text-rose-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(summary.outgoing.total)}</div>
-                <p className="text-xs text-muted-foreground">{summary.outgoing.count} {t('summary.count')}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{t('summary.pending')}</CardTitle>
-                <Clock className="h-4 w-4 text-amber-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(summary.pending.total)}</div>
-                <p className="text-xs text-muted-foreground">{summary.pending.count} {t('summary.count')}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{t('summary.cleared')}</CardTitle>
-                <CheckCircle className="h-4 w-4 text-emerald-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(summary.cleared.total)}</div>
-                <p className="text-xs text-muted-foreground">{summary.cleared.count} {t('summary.count')}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{t('summary.overdue')}</CardTitle>
-                <AlertTriangle className="h-4 w-4 text-destructive" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(summary.overdue.total)}</div>
-                <p className="text-xs text-muted-foreground">{summary.overdue.count} {t('summary.count')}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{t('summary.bouncedReturned')}</CardTitle>
-                <XCircle className="h-4 w-4 text-destructive" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(summary.bouncedReturned.total)}</div>
-                <p className="text-xs text-muted-foreground">{summary.bouncedReturned.count} {t('summary.count')}</p>
-              </CardContent>
-            </Card>
-          </div>
+          <MetricStrip
+            className="sm:grid-cols-2 lg:grid-cols-3"
+            items={[
+              { label: t('summary.incoming'), value: formatCurrency(summary.incoming.total), sub: `${summary.incoming.count} ${t('summary.count')}`, icon: ArrowDownToLine },
+              { label: t('summary.outgoing'), value: formatCurrency(summary.outgoing.total), sub: `${summary.outgoing.count} ${t('summary.count')}`, icon: ArrowUpFromLine },
+              { label: t('summary.pending'), value: formatCurrency(summary.pending.total), sub: `${summary.pending.count} ${t('summary.count')}`, icon: Clock },
+              { label: t('summary.cleared'), value: formatCurrency(summary.cleared.total), sub: `${summary.cleared.count} ${t('summary.count')}`, icon: CheckCircle },
+              { label: t('summary.overdue'), value: formatCurrency(summary.overdue.total), sub: `${summary.overdue.count} ${t('summary.count')}`, icon: AlertTriangle },
+              { label: t('summary.bouncedReturned'), value: formatCurrency(summary.bouncedReturned.total), sub: `${summary.bouncedReturned.count} ${t('summary.count')}`, icon: XCircle },
+            ]}
+          />
 
           {/* Incoming vs Outgoing Chart */}
           <div className="rounded-lg border bg-card p-4">
@@ -257,7 +213,7 @@ export default function ChequeReports({ dateFrom, dateTo }: ChequeReportsProps) 
                 <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} />
                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                 <Tooltip formatter={(v: any) => formatCurrency(v)} contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }} />
-                <Bar dataKey="amount" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="amount" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -315,8 +271,8 @@ export default function ChequeReports({ dateFrom, dateTo }: ChequeReportsProps) 
               <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
               <Tooltip formatter={(v: any) => formatCurrency(v)} contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }} />
               <Legend />
-              <Bar dataKey="incoming" name={t('monthly.incoming')} fill="#10b981" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="outgoing" name={t('monthly.outgoing')} fill="#f43f5e" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="incoming" name={t('monthly.incoming')} fill="hsl(var(--chart-4))" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="outgoing" name={t('monthly.outgoing')} fill="hsl(var(--chart-5))" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -376,26 +332,14 @@ export default function ChequeReports({ dateFrom, dateTo }: ChequeReportsProps) 
       {/* Overdue Tab */}
       {subTab === 'overdue' && overdueData && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Card>
-              <CardContent className="pt-4">
-                <div className="text-sm text-muted-foreground">{t('overdueReport.totalOverdue')}</div>
-                <div className="text-2xl font-bold">{formatCurrency(overdueData.summary.total)}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-4">
-                <div className="text-sm text-muted-foreground">{t('overdueReport.incomingOverdue')}</div>
-                <div className="text-2xl font-bold text-emerald-600">{formatCurrency(overdueData.summary.incoming)}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-4">
-                <div className="text-sm text-muted-foreground">{t('overdueReport.outgoingOverdue')}</div>
-                <div className="text-2xl font-bold text-rose-600">{formatCurrency(overdueData.summary.outgoing)}</div>
-              </CardContent>
-            </Card>
-          </div>
+          <MetricStrip
+            className="sm:grid-cols-3"
+            items={[
+              { label: t('overdueReport.totalOverdue'), value: formatCurrency(overdueData.summary.total), icon: AlertTriangle },
+              { label: t('overdueReport.incomingOverdue'), value: formatCurrency(overdueData.summary.incoming), icon: ArrowDownToLine },
+              { label: t('overdueReport.outgoingOverdue'), value: formatCurrency(overdueData.summary.outgoing), icon: ArrowUpFromLine },
+            ]}
+          />
           <div className="rounded-lg border bg-card">
             <Table>
               <TableHeader>
@@ -443,8 +387,8 @@ export default function ChequeReports({ dateFrom, dateTo }: ChequeReportsProps) 
                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                 <Tooltip formatter={(v: any) => formatCurrency(v)} contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }} />
                 <Legend />
-                <Bar dataKey="incoming" name={t('bankAnalysis.incoming')} fill="#10b981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="outgoing" name={t('bankAnalysis.outgoing')} fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="incoming" name={t('bankAnalysis.incoming')} fill="hsl(var(--chart-4))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="outgoing" name={t('bankAnalysis.outgoing')} fill="hsl(var(--chart-5))" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -495,7 +439,7 @@ export default function ChequeReports({ dateFrom, dateTo }: ChequeReportsProps) 
                       <SelectValue placeholder={t('detailsTable.type')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ALL">{t('filters.all')}</SelectItem>
+                      <SelectItem value="ALL">{t('detailsTable.type')}</SelectItem>
                       <SelectItem value="INCOMING">{t('types.INCOMING')}</SelectItem>
                       <SelectItem value="OUTGOING">{t('types.OUTGOING')}</SelectItem>
                     </SelectContent>
@@ -522,7 +466,7 @@ export default function ChequeReports({ dateFrom, dateTo }: ChequeReportsProps) 
                       <SelectValue placeholder={t('detailsTable.status')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ALL">{t('filters.all')}</SelectItem>
+                      <SelectItem value="ALL">{t('detailsTable.status')}</SelectItem>
                       {['PENDING','DEPOSITED','PRESENTED','CLEARED','BOUNCED','RETURNED','CANCELLED'].map(s => (
                         <SelectItem key={s} value={s}>{t(`statuses.${s}` as any)}</SelectItem>
                       ))}

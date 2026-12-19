@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
-import { Plus, Search, Eye, CreditCard, User, Building2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus, Search, Eye, CreditCard, User, Building2, ChevronLeft, ChevronRight, HandCoins, DollarSign, Receipt, Clock } from 'lucide-react'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -111,57 +112,16 @@ export default function LoansPage() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('list.summary.totalLoaned')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(stats.total)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('list.summary.totalLoanedSub')}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('list.summary.totalPaid')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-emerald-600">{formatCurrency(stats.paid)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('list.summary.totalPaidSub')}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('list.summary.outstanding')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{formatCurrency(stats.outstanding)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('list.summary.outstandingSub')}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('list.summary.activeLoans')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.active}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('list.summary.activeLoansSub')}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('list.summary.overdue')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-amber-600">{stats.overdue}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('list.summary.overdueSub')}</p>
-            </CardContent>
-          </Card>
-        </div>
+        <MetricStrip
+          className="md:grid-cols-3 lg:grid-cols-5"
+          items={[
+            { label: t('list.summary.totalLoaned'), value: formatCurrency(stats.total), sub: t('list.summary.totalLoanedSub'), icon: HandCoins },
+            { label: t('list.summary.totalPaid'), value: formatCurrency(stats.paid), sub: t('list.summary.totalPaidSub'), icon: DollarSign },
+            { label: t('list.summary.outstanding'), value: formatCurrency(stats.outstanding), sub: t('list.summary.outstandingSub'), icon: Receipt },
+            { label: t('list.summary.activeLoans'), value: stats.active, sub: t('list.summary.activeLoansSub'), icon: CreditCard },
+            { label: t('list.summary.overdue'), value: stats.overdue, sub: t('list.summary.overdueSub'), icon: Clock },
+          ]}
+        />
 
         {/* Filters and Tabs */}
         <Tabs value={typeTab} onValueChange={(v) => { setTypeTab(v as 'CUSTOMER' | 'SUPPLIER'); setPage(1); }}>
@@ -192,7 +152,7 @@ export default function LoansPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">{t('list.statusFilter.all')}</SelectItem>
+                  <SelectItem value="ALL">{t('list.table.status')}</SelectItem>
                   <SelectItem value="ACTIVE">{t('status.ACTIVE')}</SelectItem>
                   <SelectItem value="COMPLETED">{t('status.COMPLETED')}</SelectItem>
                   <SelectItem value="OVERDUE">{t('status.OVERDUE')}</SelectItem>

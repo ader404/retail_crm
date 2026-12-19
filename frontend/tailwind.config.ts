@@ -1,5 +1,25 @@
 import type { Config } from 'tailwindcss'
 
+const tokenShades = (token: string) =>
+  Object.fromEntries(
+    [
+      [50, 0.06],
+      [100, 0.1],
+      [200, 0.18],
+      [300, 0.3],
+      [400, 1],
+      [500, 1],
+      [600, 1],
+      [700, 1],
+      [800, 1],
+      [900, 1],
+      [950, 1],
+    ].map(([shade, opacity]) => [
+      shade,
+      opacity === 1 ? `hsl(var(--${token}))` : `hsl(var(--${token}) / ${opacity})`,
+    ]),
+  )
+
 const config: Config = {
   darkMode: ['class'],
   content: [
@@ -41,6 +61,28 @@ const config: Config = {
           DEFAULT: 'hsl(var(--warning))',
           foreground: 'hsl(var(--warning-foreground))',
         },
+        champagne: 'hsl(var(--champagne))',
+        steel: 'hsl(var(--steel))',
+        chart: {
+          1: 'hsl(var(--chart-1))',
+          2: 'hsl(var(--chart-2))',
+          3: 'hsl(var(--chart-3))',
+          4: 'hsl(var(--chart-4))',
+          5: 'hsl(var(--chart-5))',
+        },
+        green: tokenShades('success'),
+        emerald: tokenShades('success'),
+        red: tokenShades('destructive'),
+        rose: tokenShades('destructive'),
+        orange: tokenShades('warning'),
+        amber: tokenShades('warning'),
+        yellow: tokenShades('warning'),
+        blue: tokenShades('steel'),
+        cyan: tokenShades('steel'),
+        indigo: tokenShades('steel'),
+        purple: tokenShades('steel'),
+        pink: tokenShades('steel'),
+        zinc: tokenShades('steel'),
         muted: {
           DEFAULT: 'hsl(var(--muted))',
           foreground: 'hsl(var(--muted-foreground))',

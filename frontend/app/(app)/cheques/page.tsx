@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -317,48 +318,15 @@ export default function ChequesPage() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Card className="cursor-pointer hover:bg-accent/50 transition-colors" onClick={() => setActiveTab('incoming')}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{t('cards.toReceive')}</CardTitle>
-              <ArrowDownToLine className="h-4 w-4 text-emerald-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(summary.toReceive.total)}</div>
-              <p className="text-xs text-muted-foreground">{summary.toReceive.count} {t('cards.cheques')}</p>
-            </CardContent>
-          </Card>
-          <Card className="cursor-pointer hover:bg-accent/50 transition-colors" onClick={() => setActiveTab('outgoing')}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{t('cards.toPay')}</CardTitle>
-              <ArrowUpFromLine className="h-4 w-4 text-rose-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(summary.toPay.total)}</div>
-              <p className="text-xs text-muted-foreground">{summary.toPay.count} {t('cards.cheques')}</p>
-            </CardContent>
-          </Card>
-          <Card className="cursor-pointer hover:bg-accent/50 transition-colors" onClick={() => setActiveTab('dueSoon')}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{t('cards.dueSoon')}</CardTitle>
-              <Clock className="h-4 w-4 text-amber-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(summary.dueSoon.total)}</div>
-              <p className="text-xs text-muted-foreground">{summary.dueSoon.count} {t('cards.cheques')}</p>
-            </CardContent>
-          </Card>
-          <Card className="cursor-pointer hover:bg-accent/50 transition-colors" onClick={() => setActiveTab('overdue')}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{t('cards.overdue')}</CardTitle>
-              <AlertTriangle className="h-4 w-4 text-destructive" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(summary.overdue.total)}</div>
-              <p className="text-xs text-muted-foreground">{summary.overdue.count} {t('cards.cheques')}</p>
-            </CardContent>
-          </Card>
-        </div>
+        <MetricStrip
+          className="sm:grid-cols-2 lg:grid-cols-4"
+          items={[
+            { label: t('cards.toReceive'), value: formatCurrency(summary.toReceive.total), sub: `${summary.toReceive.count} ${t('cards.cheques')}`, icon: ArrowDownToLine, onClick: () => setActiveTab('incoming') },
+            { label: t('cards.toPay'), value: formatCurrency(summary.toPay.total), sub: `${summary.toPay.count} ${t('cards.cheques')}`, icon: ArrowUpFromLine, onClick: () => setActiveTab('outgoing') },
+            { label: t('cards.dueSoon'), value: formatCurrency(summary.dueSoon.total), sub: `${summary.dueSoon.count} ${t('cards.cheques')}`, icon: Clock, onClick: () => setActiveTab('dueSoon') },
+            { label: t('cards.overdue'), value: formatCurrency(summary.overdue.total), sub: `${summary.overdue.count} ${t('cards.cheques')}`, icon: AlertTriangle, onClick: () => setActiveTab('overdue') },
+          ]}
+        />
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setPage(1) }}>
@@ -388,7 +356,7 @@ export default function ChequesPage() {
               <Select value={filterType} onValueChange={v => { setFilterType(v); setPage(1) }}>
                 <SelectTrigger className="w-[150px]"><SelectValue placeholder={t('table.type')} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">{tc('common.all')}</SelectItem>
+                  <SelectItem value="ALL">{t('table.type')}</SelectItem>
                   <SelectItem value="INCOMING">{t('types.INCOMING')}</SelectItem>
                   <SelectItem value="OUTGOING">{t('types.OUTGOING')}</SelectItem>
                 </SelectContent>
@@ -396,7 +364,7 @@ export default function ChequesPage() {
               <Select value={filterStatus} onValueChange={v => { setFilterStatus(v); setPage(1) }}>
                 <SelectTrigger className="w-[150px]"><SelectValue placeholder={t('table.status')} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">{tc('common.all')}</SelectItem>
+                  <SelectItem value="ALL">{t('table.status')}</SelectItem>
                   {['PENDING', 'DEPOSITED', 'PRESENTED', 'CLEARED', 'BOUNCED', 'RETURNED', 'CANCELLED'].map(s => (
                     <SelectItem key={s} value={s}>{t(`statuses.${s}` as any)}</SelectItem>
                   ))}

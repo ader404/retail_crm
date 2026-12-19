@@ -617,7 +617,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                           <div className="inline-flex items-center gap-1"><Filter className="h-3 w-3" /><span>{t('list.table.brand')}</span></div>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="all">{t('list.allCategories')}</SelectItem>
+                          <SelectItem value="all">{t('list.table.brand')}</SelectItem>
                           {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
                           <SelectItem value="none">{t('dialog.none')}</SelectItem>
                         </SelectContent>
@@ -647,7 +647,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                           <div className="inline-flex items-center gap-1"><Filter className="h-3 w-3" /><span>{t('list.table.status')}</span></div>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="all">{t('list.allCategories')}</SelectItem>
+                          <SelectItem value="all">{t('list.table.status')}</SelectItem>
                           <SelectItem value="active">{t('list.active')}</SelectItem>
                           <SelectItem value="inactive">{t('list.inactive')}</SelectItem>
                         </SelectContent>
@@ -679,7 +679,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                         <div className="flex items-center gap-2">
                           {p.name}
                           {p.trackImei && <Badge variant="secondary" className="text-[10px] px-1.5 py-0">IMEI</Badge>}
-                          {imeiSearchResults.length > 0 && imeiProductIds.includes(p.id) && <Badge variant="default" className="text-[10px] px-1.5 py-0 bg-emerald-600">Match</Badge>}
+                          {imeiSearchResults.length > 0 && imeiProductIds.includes(p.id) && <Badge variant="success" className="text-[10px] px-1.5 py-0">Match</Badge>}
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground font-mono text-xs">{p.sku}</TableCell>
@@ -697,7 +697,14 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                           </Button>
                         )}
                       </TableCell>
-                      <TableCell><Badge variant={p.isActive ? 'success' : 'secondary'}>{p.isActive ? t('list.active') : t('list.inactive')}</Badge></TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={p.isActive ? 'outline' : 'secondary'}
+                          className={p.isActive ? 'border-transparent bg-[#16a34a]/10 text-[#15803d] dark:bg-[#22c55e]/15 dark:text-[#86efac]' : undefined}
+                        >
+                          {p.isActive ? t('list.active') : t('list.inactive')}
+                        </Badge>
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}><Pencil className="h-3.5 w-3.5" /></Button>

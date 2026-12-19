@@ -31,7 +31,7 @@
   "percentDiscount": "(%)",
   "format": "التنسيق",
   "standardReceipt": "فاتورة عادية",
-  "a5Receipt": "فاتورة A5",
+  "a4Receipt": "فاتورة A4",
   "receiptOptions": "خيارات الفاتورة",
   "paymentMethods": {
     "CASH": "نقدًا",

@@ -24,14 +24,14 @@ interface Expense {
 
 const CATEGORIES = ['RENT','SALARIES','ELECTRICITY','INTERNET','TRANSPORTATION','MARKETING','REPAIRS','MISCELLANEOUS']
 const CATEGORY_COLORS: Record<string, string> = {
-  RENT: 'bg-blue-500/10 text-blue-600',
-  SALARIES: 'bg-purple-500/10 text-purple-600',
-  ELECTRICITY: 'bg-yellow-500/10 text-yellow-700',
-  INTERNET: 'bg-cyan-500/10 text-cyan-600',
-  TRANSPORTATION: 'bg-orange-500/10 text-orange-600',
-  MARKETING: 'bg-pink-500/10 text-pink-600',
-  REPAIRS: 'bg-red-500/10 text-red-600',
-  MISCELLANEOUS: 'bg-zinc-500/10 text-zinc-600',
+  RENT: 'bg-secondary text-secondary-foreground',
+  SALARIES: 'bg-secondary text-secondary-foreground',
+  ELECTRICITY: 'bg-secondary text-secondary-foreground',
+  INTERNET: 'bg-secondary text-secondary-foreground',
+  TRANSPORTATION: 'bg-secondary text-secondary-foreground',
+  MARKETING: 'bg-secondary text-secondary-foreground',
+  REPAIRS: 'bg-secondary text-secondary-foreground',
+  MISCELLANEOUS: 'bg-secondary text-secondary-foreground',
 }
 
 const defaultForm = { userId: '', category: '', amount: '', description: '', date: '' }

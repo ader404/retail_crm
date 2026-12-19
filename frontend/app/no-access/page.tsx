@@ -21,7 +21,7 @@ export default function NoAccessPage() {
         <div className="flex flex-col gap-3">
           <button
             onClick={logout}
-            className="w-full py-2.5 px-4 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors"
+            className="w-full h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             {t('logout')}
           </button>

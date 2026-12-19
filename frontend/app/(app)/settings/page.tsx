@@ -233,11 +233,11 @@ export default function SettingsPage() {
             <div className="text-sm text-muted-foreground text-center">{t('loading')}</div>
           ) : license?.valid ? (
             <div className="rounded-lg border bg-card p-4 space-y-3">
-              <div className="flex items-center gap-3 p-3 rounded-md bg-green-50 border border-green-200">
-                <ShieldCheck className="h-5 w-5 text-green-600" />
+              <div className="flex items-center gap-3 p-3 rounded-md bg-success/10 border border-success/20">
+                <ShieldCheck className="h-5 w-5 text-success" />
                 <div>
-                  <p className="text-sm font-medium text-green-800">{t('license.active')}</p>
-                  <p className="text-xs text-green-600">{t('license.product')}: {license.license?.product || 'ADERUIX POS'}</p>
+                  <p className="text-sm font-medium text-success">{t('license.active')}</p>
+                  <p className="text-xs text-success">{t('license.product')}: {license.license?.product || 'ADERUIX POS'}</p>
                 </div>
               </div>
 
@@ -266,11 +266,11 @@ export default function SettingsPage() {
             </div>
           ) : (
             <div className="rounded-lg border bg-card p-4 space-y-3">
-              <div className="flex items-center gap-3 p-3 rounded-md bg-red-50 border border-red-200">
-                <AlertCircle className="h-5 w-5 text-red-600" />
+              <div className="flex items-center gap-3 p-3 rounded-md bg-destructive/10 border border-destructive/20">
+                <AlertCircle className="h-5 w-5 text-destructive" />
                 <div>
-                  <p className="text-sm font-medium text-red-800">{t('license.invalid')}</p>
-                  <p className="text-xs text-red-600">{license?.error || t('license.noLicenseFound')}</p>
+                  <p className="text-sm font-medium text-destructive">{t('license.invalid')}</p>
+                  <p className="text-xs text-destructive">{license?.error || t('license.noLicenseFound')}</p>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">{t('license.enterKeyPrompt')}</p>

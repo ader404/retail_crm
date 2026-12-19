@@ -10,7 +10,10 @@
     "scanWithCamera": "Scan with camera",
     "loading": "Loading products...",
     "noResults": "No products found",
-    "noProducts": "No products available"
+    "noProducts": "No products available",
+    "loadError": "Products couldn't be loaded. Check your connection and try again.",
+    "retry": "Try again",
+    "clearSearch": "Clear search"
   },
   "product": {
     "out": "Out",
@@ -19,7 +22,11 @@
   "cart": {
     "title": "Cart",
     "items": "{count} items",
-    "empty": "Cart is empty"
+    "empty": "Cart is empty",
+    "editItem": "Edit {product}",
+    "removeItem": "Remove {product}",
+    "increaseQuantity": "Increase quantity for {product}",
+    "decreaseQuantity": "Decrease quantity for {product}"
   },
   "totals": {
     "subtotal": "Subtotal",
@@ -73,8 +80,8 @@
     "nameRequired": "Customer name is required"
   },
   "productFilters": {
-    "allCategories": "All Categories",
-    "allBrands": "All Brands",
+    "allCategories": "Categories",
+    "allBrands": "Brands",
     "category": "Category",
     "brand": "Brand",
     "resetFilters": "Reset"
@@ -116,7 +123,8 @@
     "deviceNotFound": "Device not found",
     "alreadySold": "This device has already been sold",
     "invalidImei": "IMEI must be 15 digits",
-    "productNotFound": "Product not found"
+    "productNotFound": "Product not found",
+    "enterValidImei": "Enter the full IMEI or at least the last 4 digits"
   },
   "toast": {
     "saleCompleted": "Sale {invoiceNumber} completed!",

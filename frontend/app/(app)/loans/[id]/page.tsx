@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
-import { ArrowLeft, DollarSign, Calendar, User, Building2, AlertCircle } from 'lucide-react'
+import { ArrowLeft, DollarSign, Calendar, User, Building2, AlertCircle, TrendingUp, Receipt } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
+import { MetricStrip } from '@/components/ui/metric-strip'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -238,51 +239,15 @@ export default function LoanDetailPage({ params }: { params: { id: string } }) {
         </Card>
 
         {/* Loan Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.cards.loanAmount')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(loan.principalAmount)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.cards.originalAmount')}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.cards.amountPaid')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-emerald-600">{formatCurrency(loan.amountPaid)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.cards.paidPercent', { percent: paymentPercentage.toFixed(1) })}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.cards.outstandingBalance')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-destructive">{formatCurrency(loan.amountDue)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t('detail.cards.remainingPercent', { percent: (100 - paymentPercentage).toFixed(1) })}</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">{t('detail.cards.dueDate')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className={`text-2xl font-bold ${isOverdue() ? 'text-amber-600' : ''}`}>
-                {loan.dueDate ? formatDate(loan.dueDate) : t('detail.cards.noDueDate')}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {isOverdue() ? t('detail.cards.overdue') : loan.dueDate ? t('detail.cards.scheduled') : t('detail.cards.openEnded')}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        <MetricStrip
+          className="md:grid-cols-2 lg:grid-cols-4"
+          items={[
+            { label: t('detail.cards.loanAmount'), value: formatCurrency(loan.principalAmount), sub: t('detail.cards.originalAmount'), icon: DollarSign },
+            { label: t('detail.cards.amountPaid'), value: formatCurrency(loan.amountPaid), sub: t('detail.cards.paidPercent', { percent: paymentPercentage.toFixed(1) }), icon: TrendingUp },
+            { label: t('detail.cards.outstandingBalance'), value: formatCurrency(loan.amountDue), sub: t('detail.cards.remainingPercent', { percent: (100 - paymentPercentage).toFixed(1) }), icon: Receipt },
+            { label: t('detail.cards.dueDate'), value: loan.dueDate ? formatDate(loan.dueDate) : t('detail.cards.noDueDate'), sub: isOverdue() ? t('detail.cards.overdue') : loan.dueDate ? t('detail.cards.scheduled') : t('detail.cards.openEnded'), icon: Calendar },
+          ]}
+        />
 
         {/* Progress Bar */}
         <Card>

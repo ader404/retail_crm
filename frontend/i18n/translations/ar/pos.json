@@ -10,7 +10,10 @@
     "scanWithCamera": "المسح بالكاميرا",
     "loading": "جارٍ تحميل المنتجات...",
     "noResults": "لا توجد منتجات",
-    "noProducts": "لا توجد منتجات متاحة"
+    "noProducts": "لا توجد منتجات متاحة",
+    "loadError": "تعذر تحميل المنتجات. تحقق من اتصالك ثم حاول مرة أخرى.",
+    "retry": "إعادة المحاولة",
+    "clearSearch": "مسح البحث"
   },
   "product": {
     "out": "غير متوفر",
@@ -19,7 +22,11 @@
   "cart": {
     "title": "السلة",
     "items": "{count} عناصر",
-    "empty": "السلة فارغة"
+    "empty": "السلة فارغة",
+    "editItem": "تعديل {product}",
+    "removeItem": "إزالة {product}",
+    "increaseQuantity": "زيادة كمية {product}",
+    "decreaseQuantity": "تقليل كمية {product}"
   },
   "totals": {
     "subtotal": "المجموع الفرعي",
@@ -73,8 +80,8 @@
     "nameRequired": "اسم العميل مطلوب"
   },
   "productFilters": {
-    "allCategories": "كل الفئات",
-    "allBrands": "كل العلامات التجارية",
+    "allCategories": "الفئات",
+    "allBrands": "العلامات التجارية",
     "category": "الفئة",
     "brand": "العلامة التجارية",
     "resetFilters": "إعادة تعيين"
@@ -116,7 +123,8 @@
     "deviceNotFound": "الجهاز غير موجود",
     "alreadySold": "هذا الجهاز تم بيعه بالفعل",
     "invalidImei": "يجب أن يكون رقم IMEI 15 رقمًا",
-    "productNotFound": "المنتج غير موجود"
+    "productNotFound": "المنتج غير موجود",
+    "enterValidImei": "أدخل رقم IMEI كاملاً أو آخر 4 أرقام على الأقل"
   },
   "toast": {
     "saleCompleted": "تم إتمام البيع {invoiceNumber} بنجاح!",

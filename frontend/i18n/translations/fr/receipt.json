@@ -31,7 +31,7 @@
   "percentDiscount": "(%)",
   "format": "Format",
   "standardReceipt": "Reçu standard",
-  "a5Receipt": "Reçu A5",
+  "a4Receipt": "Reçu A4",
   "receiptOptions": "Options du reçu",
   "paymentMethods": {
     "CASH": "Espèces",

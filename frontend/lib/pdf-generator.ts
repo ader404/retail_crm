@@ -2,6 +2,7 @@
  * Centralized PDF Generation Utility
  * Uses jsPDF + html2canvas for professional PDF reports
  */
+import { escapeHtml } from './html'
 
 interface PDFConfig {
   title: string
@@ -56,7 +57,7 @@ function generateReportHTML(config: PDFConfig, forPrint = false): string {
     ? `<div style="background:#f8f9fa;border:1px solid #e2e8f0;border-radius:6px;padding:12px 16px;margin:16px 0;font-size:12px;${rtl ? 'text-align:right;' : ''}">
         <div style="font-weight:600;margin-bottom:6px;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">${language === 'ar' ? 'الفلاتر المطبقة' : language === 'fr' ? 'Filtres appliqués' : 'Applied Filters'}</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          ${filterEntries.map(([k, v]) => `<span style="background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:3px 8px;font-size:11px;"><strong>${k}:</strong> ${v}</span>`).join('')}
+          ${filterEntries.map(([k, v]) => `<span style="background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:3px 8px;font-size:11px;"><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</span>`).join('')}
         </div>
        </div>`
     : ''
@@ -71,7 +72,7 @@ function generateReportHTML(config: PDFConfig, forPrint = false): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${title}</title>
+<title>${escapeHtml(title)}</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   @media print {
@@ -163,8 +164,8 @@ function generateReportHTML(config: PDFConfig, forPrint = false): string {
 <body>
 <div class="report-container">
   <div class="report-header">
-    ${companyName ? `<div class="company-name">${companyName}</div>` : ''}
-    <div class="report-title">${title}</div>
+    ${companyName ? `<div class="company-name">${escapeHtml(companyName)}</div>` : ''}
+    <div class="report-title">${escapeHtml(title)}</div>
     <div class="report-meta">
       <span>${language === 'ar' ? 'تاريخ الإنشاء:' : language === 'fr' ? 'Date de génération:' : 'Generated:'} ${today} ${time}</span>
       <span>|</span>
@@ -178,13 +179,13 @@ function generateReportHTML(config: PDFConfig, forPrint = false): string {
     : `<table>
       <thead>
         <tr>
-          ${columns.map((col, i) => `<th style="${rtl ? 'text-align:right' : 'text-align:left'}">${col.label}</th>`).join('')}
+          ${columns.map((col) => `<th style="${rtl ? 'text-align:right' : 'text-align:left'}">${escapeHtml(col.label)}</th>`).join('')}
         </tr>
       </thead>
       <tbody>
         ${data.map(row => `
           <tr>
-            ${columns.map(col => `<td>${formatCellValue(row[col.key])}</td>`).join('')}
+            ${columns.map(col => `<td>${escapeHtml(formatCellValue(row[col.key]))}</td>`).join('')}
           </tr>
         `).join('')}
       </tbody>
@@ -283,7 +284,7 @@ export function printReport(config: PDFConfig): void {
     return
   }
 
-  printWindow.document.write(`<!DOCTYPE html><html dir="${isRTL(config.language) ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${config.title}</title></head><body>${html}</body></html>`)
+  printWindow.document.write(html)
   printWindow.document.close()
 
   const checkReady = setInterval(() => {

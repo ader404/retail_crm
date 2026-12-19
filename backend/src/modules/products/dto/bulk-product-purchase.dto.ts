@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsOptional, IsArray, ValidateNested } from 'class-validator';
+import { IsString, IsNumber, IsInt, IsOptional, IsArray, ValidateNested, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class BulkProductItemDto {
@@ -25,7 +25,7 @@ class BulkProductItemDto {
   @IsNumber()
   sellingPrice: number;
 
-  @IsNumber()
+  @Type(() => Number) @IsNumber() @IsInt() @Min(1)
   quantity: number;
 
   @IsOptional()

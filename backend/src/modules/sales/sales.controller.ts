@@ -51,7 +51,9 @@ export class SalesController {
 
   @Post()
   @Permissions('sales.create')
-  create(@Body() dto: CreateSaleDto) { return this.salesService.create(dto); }
+  create(@Body() dto: CreateSaleDto, @Req() req: any) {
+    return this.salesService.create(dto, req.user);
+  }
 
   @Post('payments')
   @Permissions('sales.edit')

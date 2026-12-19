@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { AddPaymentDto } from './dto/add-payment.dto';
@@ -7,6 +7,7 @@ import { RefundSaleDto } from './dto/refund-sale.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ImeiService } from '../imei/imei.service';
 import { PaginatedResult } from '../../common/dto/pagination.dto';
+import { roleHasPermission } from '../../common/role-permissions';
 
 const SALE_INCLUDE = {
   customer: true,
@@ -167,13 +168,42 @@ export class SalesService {
     return this.prisma.sale.findUniqueOrThrow({ where: { id }, include: SALE_INCLUDE });
   }
 
-  async create(dto: CreateSaleDto) {
+  async create(dto: CreateSaleDto, actor: { id: string; role: string }) {
     const lowStockAlerts: string[] = [];
     let invoiceNumberForNotify = '';
     let totalForNotify = 0;
+    const canEditSales = roleHasPermission(actor.role, 'sales.edit');
 
     const sale = await this.prisma.$transaction(async (tx) => {
-      const subtotal = dto.items.reduce((sum, i) => sum + (i.sellingPrice - (i.discount ?? 0)) * i.quantity, 0);
+      const items = await Promise.all(dto.items.map(async (item) => {
+        const product = await tx.product.findUnique({
+          where: { id: item.productId },
+          select: { costPrice: true, sellingPrice: true },
+        });
+        if (!product) throw new BadRequestException(`Product "${item.productId}" was not found`);
+
+        const catalogPrice = Number(product.sellingPrice);
+        const itemDiscount = item.discount ?? 0;
+        if (itemDiscount > (canEditSales ? item.sellingPrice : catalogPrice)) {
+          throw new BadRequestException('An item discount cannot exceed its unit price');
+        }
+        if (!canEditSales && (item.sellingPrice !== catalogPrice || itemDiscount !== 0)) {
+          throw new ForbiddenException('Only users with sales.edit can override sale prices or discounts');
+        }
+
+        return {
+          ...item,
+          sellingPrice: canEditSales ? item.sellingPrice : catalogPrice,
+          costPrice: Number(product.costPrice),
+          discount: itemDiscount,
+        };
+      }));
+
+      if (!canEditSales && ((dto.discount ?? 0) !== 0 || (dto.tax ?? 0) !== 0)) {
+        throw new ForbiddenException('Only users with sales.edit can apply sale discounts or tax adjustments');
+      }
+
+      const subtotal = items.reduce((sum, item) => sum + (item.sellingPrice - item.discount) * item.quantity, 0);
       const discount = dto.discount ?? 0;
       const discountType = (dto.discountType as any) || 'PERCENTAGE';
       const tax = dto.tax ?? 0;
@@ -215,7 +245,7 @@ export class SalesService {
         data: {
           invoiceNumber,
           customerId: dto.customerId ?? null,
-          userId: dto.userId,
+          userId: canEditSales ? dto.userId : actor.id,
           paymentMethod: dto.paymentMethod as any,
           subtotal,
           discount,
@@ -227,7 +257,7 @@ export class SalesService {
           paymentStatus: paymentStatus as any,
           notes: dto.notes,
           items: {
-            create: dto.items.map((i) => ({
+            create: items.map((i) => ({
               productId: i.productId,
               quantity: i.quantity,
               costPrice: i.costPrice,

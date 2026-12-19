@@ -42,7 +42,8 @@ function makeLineId(): string {
 
 export default function POSPage() {
   const t = useTranslations('pos')
-  const { user } = useAuth()
+  const { user, hasPermission } = useAuth()
+  const canEditSales = hasPermission('sales.edit')
   const PAYMENT_METHODS = [
     { value: 'CASH', label: t('payment.methods.cash'), icon: Banknote },
     { value: 'CARD', label: t('payment.methods.card'), icon: CreditCard },
@@ -366,8 +367,10 @@ async function handleBarcode(code: string) {
   }
 
   function handleResumeSale(sale: any) {
-    setCart(sale.cart)
-    setDiscount(sale.discount)
+    setCart(canEditSales
+      ? sale.cart
+      : sale.cart.map((item: CartItem) => ({ ...item, price: item.product.sellingPrice, discount: 0 })))
+    setDiscount(canEditSales ? sale.discount : 0)
     setDiscountType(sale.discountType)
     if (sale.customerId) {
       setCustomerId(sale.customerId)
@@ -629,6 +632,7 @@ async function handleBarcode(code: string) {
                             id={`pos-price-${lineKey(item)}`}
                             type="number" min="0" step="0.01"
                             value={item.price}
+                            disabled={!canEditSales}
                             onChange={e => updatePrice(lineKey(item), Number(e.target.value))}
                             aria-label={t('editItem.unitPrice')}
                             className="h-8 w-28 text-end text-xs"
@@ -636,9 +640,11 @@ async function handleBarcode(code: string) {
                         </div>
                       </div>
                       <div className="flex shrink-0 gap-1">
-                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditItem(item)} aria-label={t('cart.editItem', { product: item.product.name })} title={t('cart.editItem', { product: item.product.name })}>
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </Button>
+                        {canEditSales && (
+                          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditItem(item)} aria-label={t('cart.editItem', { product: item.product.name })} title={t('cart.editItem', { product: item.product.name })}>
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                         <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => removeFromCart(lineKey(item))} aria-label={t('cart.removeItem', { product: item.product.name })} title={t('cart.removeItem', { product: item.product.name })}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -662,18 +668,20 @@ async function handleBarcode(code: string) {
           <div className="shrink-0 space-y-2 border-t p-3 md:p-4">
             <div className={`space-y-1.5 text-sm ${cartOpen ? '' : 'hidden lg:block'}`}>
               <div className="flex justify-between text-muted-foreground"><span>{t('totals.subtotal')}</span><span>{formatCurrency(subtotal)}</span></div>
-              <div className="flex items-center gap-2">
-                <Select value={discountType} onValueChange={(v: 'PERCENTAGE' | 'FIXED_AMOUNT') => setDiscountType(v)}>
-                  <SelectTrigger className="h-7 w-24 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="PERCENTAGE">{t('totals.percentage')}</SelectItem>
-                    <SelectItem value="FIXED_AMOUNT">{t('totals.fixedAmount')}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Input type="number" min="0" max={discountType === 'PERCENTAGE' ? 100 : undefined} step="0.01" value={discount || ''} placeholder="0.00" onChange={e => setDiscount(Math.max(0, Number(e.target.value) || 0))} className="h-7 flex-1 text-end text-sm" />
-              </div>
+              {canEditSales && (
+                <div className="flex items-center gap-2">
+                  <Select value={discountType} onValueChange={(v: 'PERCENTAGE' | 'FIXED_AMOUNT') => setDiscountType(v)}>
+                    <SelectTrigger className="h-7 w-24 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PERCENTAGE">{t('totals.percentage')}</SelectItem>
+                      <SelectItem value="FIXED_AMOUNT">{t('totals.fixedAmount')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input type="number" min="0" max={discountType === 'PERCENTAGE' ? 100 : undefined} step="0.01" value={discount || ''} placeholder="0.00" onChange={e => setDiscount(Math.max(0, Number(e.target.value) || 0))} className="h-7 flex-1 text-end text-sm" />
+                </div>
+              )}
               {discount > 0 && (
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>{t('totals.discountAmount')}</span>
@@ -792,13 +800,15 @@ async function handleBarcode(code: string) {
         selectedCustomerId={customerId}
       />
 
-      <EditCartItemModal
-        item={editingItem}
-        open={!!editingItem}
-        maxQuantity={editingItem?.imeiDeviceIds?.length ?? (editingItem ? getStock(editingItem.product) : 1)}
-        onClose={() => setEditingItem(null)}
-        onSave={handleSaveEditedItem}
-      />
+      {canEditSales && (
+        <EditCartItemModal
+          item={editingItem}
+          open={!!editingItem}
+          maxQuantity={editingItem?.imeiDeviceIds?.length ?? (editingItem ? getStock(editingItem.product) : 1)}
+          onClose={() => setEditingItem(null)}
+          onSave={handleSaveEditedItem}
+        />
+      )}
 
       <HoldSalesModal
         open={holdSalesOpen}

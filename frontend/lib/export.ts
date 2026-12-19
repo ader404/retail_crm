@@ -2,6 +2,7 @@
  * Export Utilities
  * Provides CSV and PDF export functionality for tables and reports
  */
+import { escapeHtml } from './html'
 
 // CSV Export Functions
 
@@ -96,7 +97,7 @@ function generatePrintableHTML(
     <html>
       <head>
         <meta charset="utf-8">
-        <title>${title}</title>
+        <title>${escapeHtml(title)}</title>
         <style>
           @media print {
             @page { margin: 1cm; }
@@ -151,19 +152,19 @@ function generatePrintableHTML(
       </head>
       <body>
         <div class="header">
-          <h1>${title}</h1>
-          <div class="date">Generated on ${today}</div>
+          <h1>${escapeHtml(title)}</h1>
+          <div class="date">Generated on ${escapeHtml(today)}</div>
         </div>
         <table>
           <thead>
             <tr>
-              ${columns.map(col => `<th>${col.label}</th>`).join('')}
+              ${columns.map(col => `<th>${escapeHtml(col.label)}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
             ${data.map(row => `
               <tr>
-                ${columns.map(col => `<td>${formatCellValue(row[col.key])}</td>`).join('')}
+                ${columns.map(col => `<td>${escapeHtml(formatCellValue(row[col.key]))}</td>`).join('')}
               </tr>
             `).join('')}
           </tbody>

@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import api from '@/lib/api'
+import { escapeHtml } from '@/lib/html'
 import { formatCurrency } from '@/lib/utils'
 import { ReceiptContent, getItemImeis, ReceiptSale, ReceiptSettings, ReceiptTranslations } from './receipt-content'
 import { ReceiptContentA4 } from './receipt-content-a4'
@@ -122,7 +123,7 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
       <html dir="${dir}">
         <head>
           <meta charset="utf-8">
-          <title>${sale?.invoiceNumber ?? 'Receipt'}</title>
+          <title>${escapeHtml(sale?.invoiceNumber ?? 'Receipt')}</title>
           ${styles}
           <style>
             @page { size: ${pageSize}; margin: ${pageMargin}; }

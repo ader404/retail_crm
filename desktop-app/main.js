@@ -420,6 +420,7 @@ function createSetupWindow({ licenseOnly = false } = {}) {
 }
 
 function createMainWindow() {
+  const apiUrl = `http://127.0.0.1:${backendPort}/api`
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -428,6 +429,8 @@ function createMainWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      preload: path.join(__dirname, 'runtime-preload.js'),
+      additionalArguments: [`--retail-crm-api-url=${apiUrl}`],
       // AppImage builds cannot reliably provide Chromium's setuid sandbox on
       // all Linux hosts. Keep it enabled on Windows; Linux still retains
       // context isolation and disabled Node integration.
@@ -440,8 +443,7 @@ function createMainWindow() {
     log(`Main window failed to load ${url}: ${code} ${desc}`)
     dialog.showErrorBox('Retail CRM failed to load', `${code} ${desc}\n\nLog file:\n${getLogPath()}`)
   })
-  const apiUrl = encodeURIComponent(`http://127.0.0.1:${backendPort}/api`)
-  mainWindow.loadURL(`http://127.0.0.1:${frontendPort}/?apiUrl=${apiUrl}`)
+  mainWindow.loadURL(`http://127.0.0.1:${frontendPort}/`)
 }
 
 async function startBackend(db, jwt, onEarlyExit, backendPortToUse) {
@@ -477,6 +479,7 @@ async function startBackend(db, jwt, onEarlyExit, backendPortToUse) {
       KEYGEN_API_TOKEN: process.env.KEYGEN_API_TOKEN,
       KEYGEN_API_URL: process.env.KEYGEN_API_URL || 'https://api.keygen.sh',
       NODE_ENV: app.isPackaged ? 'production' : process.env.NODE_ENV || 'development',
+      HOSTED_DEPLOYMENT: 'false',
       PORT: String(backendPort),
       HOST: '127.0.0.1',
       FRONTEND_ORIGIN: `http://127.0.0.1:${frontendPort}`,

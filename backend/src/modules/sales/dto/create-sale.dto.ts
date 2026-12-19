@@ -1,11 +1,11 @@
-import { IsString, IsOptional, IsNumber, IsArray, IsEnum, Min, Max, ValidateNested } from 'class-validator'
+import { IsString, IsOptional, IsNumber, IsInt, IsArray, IsEnum, Min, Max, ValidateNested } from 'class-validator'
 import { Type } from 'class-transformer'
 
 export class SaleItemDto {
   @IsString()
   productId: string
 
-  @Type(() => Number) @IsNumber() @Min(1)
+  @Type(() => Number) @IsNumber() @IsInt() @Min(1)
   quantity: number
 
   @Type(() => Number) @IsNumber() @Min(0)

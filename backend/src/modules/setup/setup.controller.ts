@@ -28,9 +28,12 @@ export class SetupController {
 
   @Post('bootstrap-admin')
   async bootstrapAdmin(@Body() dto: BootstrapAdminDto, @Headers('x-setup-token') token?: string) {
-    // On a public server, whoever calls this first becomes SUPER_ADMIN. When
-    // BOOTSTRAP_TOKEN is set, the caller must send it in the x-setup-token header.
     const required = process.env.BOOTSTRAP_TOKEN
+    const tokenRequired = process.env.HOSTED_DEPLOYMENT === 'true' ||
+      (process.env.NODE_ENV === 'production' && process.env.HOSTED_DEPLOYMENT !== 'false')
+    if (tokenRequired && !required) {
+      throw new ForbiddenException('Administrator setup is disabled until BOOTSTRAP_TOKEN is configured')
+    }
     if (required && token !== required) {
       throw new ForbiddenException('Invalid setup token')
     }

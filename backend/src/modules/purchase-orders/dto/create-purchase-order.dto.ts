@@ -1,11 +1,11 @@
-import { IsString, IsNumber, IsOptional, IsArray, ValidateNested, IsDateString, Min } from 'class-validator';
+import { IsString, IsNumber, IsInt, IsOptional, IsArray, ValidateNested, IsDateString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class PurchaseOrderItemDto {
   @IsString()
   productId: string;
 
-  @Type(() => Number) @IsNumber() @Min(1)
+  @Type(() => Number) @IsNumber() @IsInt() @Min(1)
   quantity: number;
 
   @Type(() => Number) @IsNumber() @Min(0)

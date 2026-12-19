@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsNumber, IsBoolean, IsDecimal, Min, IsNotEmpty } from 'class-validator'
+import { IsString, IsOptional, IsNumber, IsInt, IsBoolean, IsDecimal, Min, IsNotEmpty } from 'class-validator'
 import { Type } from 'class-transformer'
 
 export class CreateProductDto {
@@ -35,9 +35,9 @@ export class CreateProductDto {
   @IsBoolean() @IsOptional()
   isActive?: boolean
 
-  @Type(() => Number) @IsNumber() @Min(0) @IsOptional()
+  @Type(() => Number) @IsNumber() @IsInt() @Min(0) @IsOptional()
   quantity?: number
 
-  @Type(() => Number) @IsNumber() @Min(0) @IsOptional()
+  @Type(() => Number) @IsNumber() @IsInt() @Min(0) @IsOptional()
   minStock?: number
 }

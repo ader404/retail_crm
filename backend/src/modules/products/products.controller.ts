@@ -1,7 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Param, Query, Body, Res, UploadedFile, UseInterceptors, BadRequestException, NotFoundException, UseGuards } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { memoryStorage } from 'multer'
-import { extname } from 'path'
 import type { Response } from 'express'
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger'
 import { ProductsService } from './products.service'
@@ -12,25 +11,13 @@ import { ProductsQueryDto } from './dto/products-query.dto'
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard'
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator'
-
-const IMAGE_MIME_REGEX = /^image\/(jpeg|jpg|png|gif|webp)$/
-const ALLOWED_IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp']
-const MAGIC_NUMBERS: Record<string, number[]> = {
-  jpeg: [0xff, 0xd8, 0xff],
-  png: [0x89, 0x50, 0x4e, 0x47],
-  gif: [0x47, 0x49, 0x46],
-  webp: [0x52, 0x49, 0x46, 0x46], // RIFF
-}
+import { isSupportedImageMetadata, validateImageFile } from '../../common/image-validation'
 
 const imageUpload = {
   storage: memoryStorage(),
   fileFilter: (_req: any, file: Express.Multer.File, cb: (error: Error | null, acceptFile: boolean) => void) => {
-    if (!IMAGE_MIME_REGEX.test(file.mimetype)) {
-      return cb(new BadRequestException('Only image files (JPEG, PNG, GIF, WEBP) allowed'), false)
-    }
-    const ext = extname(file.originalname).toLowerCase()
-    if (!ALLOWED_IMAGE_EXTS.includes(ext)) {
-      return cb(new BadRequestException('Invalid file extension'), false)
+    if (!isSupportedImageMetadata(file.mimetype, file.originalname)) {
+      return cb(new BadRequestException('Only matching JPEG, PNG, GIF, or WEBP images are allowed'), false)
     }
     cb(null, true)
   },
@@ -38,13 +25,6 @@ const imageUpload = {
     fileSize: 5 * 1024 * 1024,
     files: 1,
   },
-}
-
-function assertValidImageBuffer(buffer: Buffer) {
-  const isValid = Object.values(MAGIC_NUMBERS).some((signature) =>
-    signature.every((byte, i) => buffer[i] === byte),
-  )
-  if (!isValid) throw new BadRequestException('Invalid image file format')
 }
 
 @ApiTags('products')
@@ -91,8 +71,8 @@ export class ProductsController {
   @UseInterceptors(FileInterceptor('file', imageUpload))
   async uploadProductImage(@Param('id') id: string, @UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException('No file uploaded');
-    assertValidImageBuffer(file.buffer);
-    await this.productsService.setImage(id, file.buffer, file.mimetype, file.originalname, file.size);
+    const imageType = validateImageFile(file.buffer, file.mimetype, file.originalname)
+    await this.productsService.setImage(id, file.buffer, imageType.mimeType, file.originalname, file.size);
     return { imageUrl: `/products/${id}/image` };
   }
 

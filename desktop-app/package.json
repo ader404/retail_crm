@@ -38,6 +38,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "runtime-preload.js",
       "setup.html",
       "package.json",
       "icon.ico",

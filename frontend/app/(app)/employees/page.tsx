@@ -22,7 +22,7 @@ interface User {
   id: string
   name: string
   email: string
-  role: 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'CASHIER' | 'SALES' | 'WAREHOUSE' | 'ACCOUNTANT'
+  role: 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'CASHIER' | 'SALES' | 'WAREHOUSE' | 'ACCOUNTANT' | 'REPARATEUR'
   phone?: string
   isActive: boolean
   pageAccess?: string | null
@@ -37,6 +37,7 @@ const ROLE_VARIANTS: Record<string, 'default' | 'secondary' | 'warning'> = {
   SALES: 'secondary',
   WAREHOUSE: 'secondary',
   ACCOUNTANT: 'secondary',
+  REPARATEUR: 'secondary',
 }
 
 const defaultForm = { name: '', email: '', password: '', role: 'CASHIER', phone: '' }
@@ -193,7 +194,7 @@ export default function EmployeesPage() {
         </div>
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={(open) => !open && closeDialog()}>
+      <Dialog open={dialogOpen} onOpenChange={(open) => !open && closeDialog()} modal={false}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingUser ? t('list.dialog.editTitle') : t('list.dialog.addTitle')}</DialogTitle>
@@ -218,22 +219,21 @@ export default function EmployeesPage() {
                   <Label htmlFor="password">{editingUser ? t('list.dialog.fields.newPassword') : t('list.dialog.fields.password')}</Label>
                   <Input id="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required={!editingUser} minLength={8} />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label>{t('list.dialog.fields.role')}</Label>
-                    <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="SUPER_ADMIN">{t('list.roles.SUPER_ADMIN')}</SelectItem>
-                        <SelectItem value="ADMIN">{t('list.roles.ADMIN')}</SelectItem>
-                        <SelectItem value="MANAGER">{t('list.roles.MANAGER')}</SelectItem>
-                        <SelectItem value="CASHIER">{t('list.roles.CASHIER')}</SelectItem>
-                        <SelectItem value="SALES">{t('list.roles.SALES')}</SelectItem>
-                        <SelectItem value="WAREHOUSE">{t('list.roles.WAREHOUSE')}</SelectItem>
-                        <SelectItem value="ACCOUNTANT">{t('list.roles.ACCOUNTANT')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="space-y-1.5">
+                  <Label>{t('list.dialog.fields.role')}</Label>
+                  <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent position="popper">
+                      <SelectItem value="SUPER_ADMIN">{t('list.roles.SUPER_ADMIN')}</SelectItem>
+                      <SelectItem value="ADMIN">{t('list.roles.ADMIN')}</SelectItem>
+                      <SelectItem value="MANAGER">{t('list.roles.MANAGER')}</SelectItem>
+                      <SelectItem value="CASHIER">{t('list.roles.CASHIER')}</SelectItem>
+                      <SelectItem value="SALES">{t('list.roles.SALES')}</SelectItem>
+                      <SelectItem value="WAREHOUSE">{t('list.roles.WAREHOUSE')}</SelectItem>
+                      <SelectItem value="ACCOUNTANT">{t('list.roles.ACCOUNTANT')}</SelectItem>
+                      <SelectItem value="REPARATEUR">{t('list.roles.REPARATEUR')}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="phone">{tc('common.phone')}</Label>

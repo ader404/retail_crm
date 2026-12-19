@@ -23,6 +23,9 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'reports.*', 'expenses.*', 'sales.view', 'customers.view', 'suppliers.view',
     'loans.*', 'payments.*', 'cheques.*',
   ],
+  REPARATEUR: [
+    'sales.view', 'products.view', 'inventory.view', 'reports.view',
+  ],
 }
 
 export function roleHasPermission(role: string, required: string): boolean {

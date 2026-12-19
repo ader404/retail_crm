@@ -20,7 +20,8 @@
       "SUPER_ADMIN": "Super Admin",
       "SALES": "Sales",
       "WAREHOUSE": "Warehouse",
-      "ACCOUNTANT": "Accountant"
+      "ACCOUNTANT": "Accountant",
+      "REPARATEUR": "Repair Technician"
     },
     "status": {
       "active": "Active",

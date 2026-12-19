@@ -23,7 +23,8 @@
     "CASHIER": "Cashier",
     "SALES": "Sales",
     "WAREHOUSE": "Warehouse",
-    "ACCOUNTANT": "Accountant"
+    "ACCOUNTANT": "Accountant",
+    "REPARATEUR": "Repair Technician"
   },
   "actions": {
     "logout": "Logout",

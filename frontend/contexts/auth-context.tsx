@@ -306,6 +306,13 @@ function getRolePermissions(role: string): string[] {
       'payments.*',
       'cheques.*',
     ],
+
+    REPARATEUR: [
+      'sales.view',
+      'products.view',
+      'inventory.view',
+      'reports.view',
+    ],
   };
 
   return permissions[role] || [];

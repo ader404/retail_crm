@@ -20,7 +20,8 @@
       "ADMIN": "المدير",
       "SALES": "مندوب مبيعات",
       "WAREHOUSE": "أمين المستودع",
-      "ACCOUNTANT": "محاسب"
+      "ACCOUNTANT": "محاسب",
+      "REPARATEUR": "فني إصلاح"
     },
     "status": {
       "active": "نشط",

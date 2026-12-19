@@ -23,7 +23,8 @@
     "CASHIER": "Caissier",
     "SALES": "Ventes",
     "WAREHOUSE": "Entrepôt",
-    "ACCOUNTANT": "Comptable"
+    "ACCOUNTANT": "Comptable",
+    "REPARATEUR": "Réparateur"
   },
   "actions": {
     "logout": "Déconnexion",

@@ -1,4 +1,4 @@
-export type Role = 'OWNER' | 'MANAGER' | 'CASHIER'
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'MANAGER' | 'CASHIER' | 'SALES' | 'WAREHOUSE' | 'ACCOUNTANT' | 'REPARATEUR'
 export type SaleStatus = 'COMPLETED' | 'REFUNDED' | 'PARTIALLY_REFUNDED' | 'ON_HOLD'
 export type PaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'QR'
 export type ExpenseCategory =

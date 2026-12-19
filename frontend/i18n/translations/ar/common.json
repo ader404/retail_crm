@@ -23,7 +23,8 @@
     "CASHIER": "أمين الصندوق",
     "SALES": "المبيعات",
     "WAREHOUSE": "المستودع",
-    "ACCOUNTANT": "المحاسب"
+    "ACCOUNTANT": "المحاسب",
+    "REPARATEUR": "فني إصلاح"
   },
   "actions": {
     "logout": "تسجيل الخروج",

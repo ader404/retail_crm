@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslations } from 'next-intl'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
-import { Package, AlertTriangle, Plus, ChevronLeft, ChevronRight, TrendingUp, ShoppingCart, Receipt, Users, Store } from 'lucide-react'
+import { Package, AlertTriangle, Plus, ChevronLeft, ChevronRight, TrendingUp, ShoppingCart, Receipt, Users, Store, Loader2 } from 'lucide-react'
 import { Header } from '@/components/layout/header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
@@ -21,6 +21,8 @@ import { useDashboardStats, useDashboardChartData, useRecentSales, useLowStock }
 import { usePrivacyStore } from '@/lib/stores/privacy-store'
 import api from '@/lib/api'
 import { formatCurrency } from '@/lib/utils'
+import { ReceiptDialog } from '@/components/receipt/receipt-dialog'
+import type { ReceiptSale } from '@/components/receipt/receipt-content'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -38,6 +40,8 @@ export default function DashboardPage() {
   const queryClient = useQueryClient()
   const [stockItem, setStockItem] = useState<any>(null)
   const [stockQty, setStockQty] = useState('')
+  const [receiptSale, setReceiptSale] = useState<ReceiptSale | null>(null)
+  const [receiptLoadingId, setReceiptLoadingId] = useState<string | null>(null)
   const addStockMutation = useMutation({
     mutationFn: (data: { productId: string; quantity: number }) => api.post('/inventory/increment', data),
     onSuccess: () => {
@@ -57,6 +61,36 @@ export default function DashboardPage() {
   const [topLimit, setTopLimit] = useState('10')
   const hideNumbers = usePrivacyStore((state) => state.hideNumbers)
   const mask = (v: string) => (hideNumbers ? '••••' : v)
+
+  async function openRecentSaleReceipt(saleId: string) {
+    setReceiptLoadingId(saleId)
+    try {
+      const { data: sale } = await api.get(`/sales/${saleId}`)
+      setReceiptSale({
+        ...sale,
+        subtotal: Number(sale.subtotal),
+        discount: Number(sale.discount),
+        tax: Number(sale.tax),
+        total: Number(sale.total),
+        amountPaid: sale.amountPaid == null ? undefined : Number(sale.amountPaid),
+        amountDue: sale.amountDue == null ? undefined : Number(sale.amountDue),
+        items: (sale.items ?? [])
+          .filter((item: any) => !item.refundId)
+          .map((item: any) => ({
+            ...item,
+            quantity: Number(item.quantity),
+            sellingPrice: Number(item.sellingPrice),
+            discount: Number(item.discount),
+            total: Number(item.total),
+            product: { name: item.product?.name ?? '', sku: item.product?.sku ?? '' },
+          })),
+      })
+    } catch {
+      toast.error(t('recentSales.receiptLoadFailed'))
+    } finally {
+      setReceiptLoadingId(null)
+    }
+  }
 
   const PERIODS = [
     { value: 'day', label: t('periods.day') },
@@ -231,7 +265,19 @@ export default function DashboardPage() {
                   <TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">{t('recentSales.noRecentSales')}</TableCell></TableRow>
                 ) : recentSales.map((s: any) => (
                   <TableRow key={s.id}>
-                    <TableCell className="font-mono text-xs">{s.invoiceNumber}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      <button
+                        type="button"
+                        aria-label={`${t('recentSales.invoice')} ${s.invoiceNumber}`}
+                        aria-busy={receiptLoadingId === s.id}
+                        disabled={receiptLoadingId !== null}
+                        onClick={() => openRecentSaleReceipt(s.id)}
+                        className="inline-flex items-center gap-1 rounded-sm text-start text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {receiptLoadingId === s.id && <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />}
+                        {s.invoiceNumber}
+                      </button>
+                    </TableCell>
                     <TableCell className="text-sm">{s.customer?.name ?? <span className="text-muted-foreground">{t('recentSales.walkIn')}</span>}</TableCell>
                     <TableCell><Badge variant="outline" className="text-xs">{s.paymentMethod}</Badge></TableCell>
                     <TableCell className="text-end font-semibold text-sm">{mask(formatCurrency(Number(s.total)))}</TableCell>
@@ -339,6 +385,8 @@ export default function DashboardPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ReceiptDialog sale={receiptSale} onClose={() => setReceiptSale(null)} />
 
       </div>
     </div>

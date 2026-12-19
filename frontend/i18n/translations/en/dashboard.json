@@ -31,7 +31,8 @@
     "method": "Method",
     "total": "Total",
     "walkIn": "Walk-in",
-    "noRecentSales": "No recent sales"
+    "noRecentSales": "No recent sales",
+    "receiptLoadFailed": "Could not load this receipt. Please try again."
   },
   "lowStock": {
     "title": "Low Stock Alerts",

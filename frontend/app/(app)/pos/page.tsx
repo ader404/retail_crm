@@ -511,7 +511,7 @@ async function handleBarcode(code: string) {
               <div role="status" aria-label={t('search.loading')} className="col-span-full grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {Array.from({ length: 10 }, (_, index) => (
                   <div key={index} aria-hidden="true" className="animate-pulse rounded-md border bg-card p-2.5">
-                    <div className="aspect-[4/3] rounded-sm bg-muted" />
+                    <div className="aspect-[16/9] rounded-sm bg-muted" />
                     <div className="mt-3 h-3 w-4/5 rounded bg-muted" />
                     <div className="mt-2 h-3 w-2/5 rounded bg-muted" />
                     <div className="mt-4 h-4 w-1/2 rounded bg-muted" />
@@ -542,7 +542,7 @@ async function handleBarcode(code: string) {
                   onClick={() => addToCart(p)}
                   className="group min-w-0 rounded-md border border-border bg-card p-2.5 text-start transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  <div className="relative mb-2.5 aspect-[4/3] overflow-hidden rounded-sm bg-muted">
+                  <div className="relative mb-2.5 aspect-[16/9] overflow-hidden rounded-sm bg-muted">
                     <AuthImage
                       src={p.imageUrl}
                       alt={p.name}
@@ -552,6 +552,9 @@ async function handleBarcode(code: string) {
                   </div>
                   <h3 className="line-clamp-2 min-h-9 text-sm font-medium leading-tight">{p.name}</h3>
                   <div className="mt-3 truncate text-sm font-semibold tabular-nums text-foreground">{formatCurrency(p.sellingPrice)}</div>
+                  <div className={`mt-1 text-xs ${stock > 0 ? 'text-muted-foreground' : 'text-destructive'}`}>
+                    {stock > 0 ? t('product.left', { count: stock }) : t('product.out')}
+                  </div>
                 </button>
               )
             }))}

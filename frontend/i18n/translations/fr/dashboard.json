@@ -31,7 +31,8 @@
     "method": "Méthode",
     "total": "Total",
     "walkIn": "Client de passage",
-    "noRecentSales": "Aucune vente récente"
+    "noRecentSales": "Aucune vente récente",
+    "receiptLoadFailed": "Impossible de charger ce reçu. Veuillez réessayer."
   },
   "lowStock": {
     "title": "Alertes de stock faible",

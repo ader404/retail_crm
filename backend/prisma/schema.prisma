@@ -480,6 +480,7 @@ enum Role {
   SALES
   WAREHOUSE
   ACCOUNTANT
+  REPARATEUR
 }
 
 enum SaleStatus {

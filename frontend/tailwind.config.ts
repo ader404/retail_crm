@@ -63,6 +63,7 @@ const config: Config = {
         },
         champagne: 'hsl(var(--champagne))',
         steel: 'hsl(var(--steel))',
+        'stock-high': 'hsl(var(--stock-high))',
         chart: {
           1: 'hsl(var(--chart-1))',
           2: 'hsl(var(--chart-2))',

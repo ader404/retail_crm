@@ -312,7 +312,7 @@ export default function DashboardPage() {
                   </button>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
-                      <span className={`text-sm font-bold ${item.quantity === 0 ? 'text-destructive' : 'text-amber-500'}`}>{mask(String(item.quantity))}</span>
+                      <span className={`text-sm font-bold ${item.quantity === 0 ? 'text-destructive' : item.quantity <= 5 ? 'text-amber-500' : 'text-stock-high'}`}>{mask(String(item.quantity))}</span>
                       <p className="text-xs text-muted-foreground">{t('lowStock.min')} {mask(String(item.minStock))}</p>
                     </div>
                     {!item.trackImei && (

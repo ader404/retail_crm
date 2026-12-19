@@ -22,8 +22,8 @@ import { compressImage } from '@/lib/image-compress'
 import api from '@/lib/api'
 import { formatCurrency } from '@/lib/utils'
 
-interface Category { id: string; name: string }
-interface Brand { id: string; name: string }
+interface Category { id: string; name: string; _count?: { products: number } }
+interface Brand { id: string; name: string; _count?: { products: number } }
 interface Supplier { id: string; companyName: string }
 interface InventoryEntry { quantity: number; minStock: number }
 interface Product {
@@ -688,7 +688,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                       <TableCell className="text-muted-foreground">{formatCurrency(p.costPrice)}</TableCell>
                       <TableCell className="font-medium">{formatCurrency(p.sellingPrice)}</TableCell>
                       <TableCell>
-                        <span className={`font-medium ${totalStock(p) === 0 ? 'text-destructive' : totalStock(p) <= 5 ? 'text-amber-500' : 'text-emerald-500'}`}>
+                        <span className={`font-medium ${totalStock(p) === 0 ? 'text-destructive' : totalStock(p) <= 5 ? 'text-amber-500' : 'text-stock-high'}`}>
                           {totalStock(p)}
                         </span>
                         {!p.trackImei && (
@@ -753,13 +753,16 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
             </form>
             <div className="rounded-lg border bg-card overflow-x-auto">
               <Table>
-                <TableHeader><TableRow><TableHead>{t('categories.name')}</TableHead><TableHead className="w-[60px]" /></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>{t('categories.name')}</TableHead><TableHead className="w-[100px] text-muted-foreground">{t('list.table.product')}</TableHead><TableHead className="w-[60px]" /></TableRow></TableHeader>
                 <TableBody>
                   {categories.length === 0 ? (
-                    <TableRow><TableCell colSpan={2} className="h-20 text-center text-muted-foreground">{t('categories.noCategories')}</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={3} className="h-20 text-center text-muted-foreground">{t('categories.noCategories')}</TableCell></TableRow>
                   ) : categories.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell className="font-medium">{c.name}</TableCell>
+                      <TableCell>
+                        <span className={`text-sm tabular-nums font-medium ${(c._count?.products ?? 0) === 0 ? 'text-destructive' : (c._count?.products ?? 0) <= 5 ? 'text-amber-500' : 'text-stock-high'}`}>{c._count?.products ?? 0}</span>
+                      </TableCell>
                       <TableCell><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteCatMutation.mutate(c.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></TableCell>
                     </TableRow>
                   ))}
@@ -778,13 +781,16 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
             </form>
             <div className="rounded-lg border bg-card overflow-x-auto">
               <Table>
-                <TableHeader><TableRow><TableHead>{t('brands.name')}</TableHead><TableHead className="w-[60px]" /></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>{t('brands.name')}</TableHead><TableHead className="w-[100px] text-muted-foreground">{t('list.table.product')}</TableHead><TableHead className="w-[60px]" /></TableRow></TableHeader>
                 <TableBody>
                   {brands.length === 0 ? (
-                    <TableRow><TableCell colSpan={2} className="h-20 text-center text-muted-foreground">{t('brands.noBrands')}</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={3} className="h-20 text-center text-muted-foreground">{t('brands.noBrands')}</TableCell></TableRow>
                   ) : brands.map((b) => (
                     <TableRow key={b.id}>
                       <TableCell className="font-medium">{b.name}</TableCell>
+                      <TableCell>
+                        <span className={`text-sm tabular-nums font-medium ${(b._count?.products ?? 0) === 0 ? 'text-destructive' : (b._count?.products ?? 0) <= 5 ? 'text-amber-500' : 'text-stock-high'}`}>{b._count?.products ?? 0}</span>
+                      </TableCell>
                       <TableCell><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteBrandMutation.mutate(b.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button></TableCell>
                     </TableRow>
                   ))}

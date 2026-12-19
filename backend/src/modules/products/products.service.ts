@@ -262,7 +262,10 @@ export class ProductsService {
 
   // Categories
   findAllCategories() {
-    return this.prisma.category.findMany({ orderBy: { name: 'asc' } });
+    return this.prisma.category.findMany({
+      orderBy: { name: 'asc' },
+      include: { _count: { select: { products: true } } },
+    });
   }
 
   async createCategory(dto: CreateCategoryDto) {
@@ -277,7 +280,10 @@ export class ProductsService {
 
   // Brands
   findAllBrands() {
-    return this.prisma.brand.findMany({ orderBy: { name: 'asc' } });
+    return this.prisma.brand.findMany({
+      orderBy: { name: 'asc' },
+      include: { _count: { select: { products: true } } },
+    });
   }
 
   async createBrand(dto: CreateBrandDto) {

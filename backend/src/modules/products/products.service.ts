@@ -113,7 +113,7 @@ export class ProductsService {
       where: { barcode },
       include: { category: true, brand: true, image: { select: { id: true } } },
     });
-    return product ? withImageUrl(product) : null;
+    return product?.isActive ? withImageUrl(product) : null;
   }
 
   private assertCostBelowSelling(cost: number, selling: number) {
@@ -126,17 +126,28 @@ export class ProductsService {
     this.assertCostBelowSelling(dto.costPrice, dto.sellingPrice);
     const providedSku = dto.sku?.trim();
 
-    if (providedSku) {
-      const existing = await this.prisma.product.findUnique({ where: { sku: providedSku } });
-      if (existing) throw new ConflictException('SKU already exists');
-    }
-
     const sku = providedSku || await this.generateCategorySKU(dto.categoryId);
 
     const { quantity, minStock, sku: _ignoredSku, ...rest } = dto;
     const productData = { ...rest, sku };
 
     const product = await this.prisma.$transaction(async (tx) => {
+      if (providedSku) {
+        const existingSku = await tx.product.findUnique({ where: { sku: providedSku } });
+        if (existingSku?.isActive) throw new ConflictException('SKU already exists');
+        if (existingSku && !existingSku.isActive) {
+          await tx.product.update({ where: { id: existingSku.id }, data: { sku: null } });
+        }
+      }
+
+      if (dto.barcode?.trim()) {
+        const existingBarcode = await tx.product.findUnique({ where: { barcode: dto.barcode.trim() } });
+        if (existingBarcode?.isActive) throw new ConflictException('Barcode already exists');
+        if (existingBarcode && !existingBarcode.isActive) {
+          await tx.product.update({ where: { id: existingBarcode.id }, data: { barcode: null } });
+        }
+      }
+
       // A product is identified by its name within a category. Two entries for
       // the same product — one IMEI-tracked, one with a plain quantity — would
       // surface as duplicate tiles at POS, so block it here and guide the user
@@ -145,6 +156,7 @@ export class ProductsService {
         where: {
           categoryId: dto.categoryId,
           name: { equals: dto.name.trim() },
+          isActive: true,
         },
       });
       if (duplicate) {
@@ -221,10 +233,19 @@ export class ProductsService {
           categoryId: rest.categoryId ?? target.categoryId,
           name: { equals: String(rest.name).trim() },
           id: { not: id },
+          isActive: true,
         },
       });
       if (duplicate) {
         throw new ConflictException(`"${duplicate.name}" already exists in this category`);
+      }
+    }
+
+    if (rest.barcode?.trim()) {
+      const existing = await this.prisma.product.findUnique({ where: { barcode: rest.barcode.trim() } });
+      if (existing?.isActive && existing.id !== id) throw new ConflictException('Barcode already exists');
+      if (existing && !existing.isActive) {
+        await this.prisma.product.update({ where: { id: existing.id }, data: { barcode: null } });
       }
     }
 
@@ -234,7 +255,25 @@ export class ProductsService {
 
   async remove(id: string) {
     await this.prisma.product.findUniqueOrThrow({ where: { id } });
-    return this.prisma.product.update({ where: { id }, data: { isActive: false } });
+    return this.prisma.$transaction(async (tx) => {
+      await tx.imeiDevice.deleteMany({
+        where: { productId: id, status: 'AVAILABLE' },
+      });
+      await tx.inventory.updateMany({
+        where: { productId: id },
+        data: { quantity: 0 },
+      });
+      return tx.product.update({
+        where: { id },
+        data: {
+          isActive: false,
+          sku: null,
+          barcode: null,
+          serialNumber: null,
+          imei: null,
+        },
+      });
+    });
   }
 
   // ─── Product image (stored as binary data in MySQL, never returned inline) ────

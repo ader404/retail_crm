@@ -36,8 +36,15 @@ export class ImeiService {
       }
       const existing = await this.prisma.imeiDevice.findUnique({ where: { imei } });
       if (existing) {
-        errors.push(`IMEI "${imei}" already exists`);
-        continue;
+        const existingProduct = await this.prisma.product.findUnique({
+          where: { id: existing.productId },
+          select: { isActive: true },
+        });
+        if (existingProduct?.isActive || existing.status !== 'AVAILABLE') {
+          errors.push(`IMEI "${imei}" already exists`);
+          continue;
+        }
+        await this.prisma.imeiDevice.delete({ where: { id: existing.id } });
       }
       let device;
       try {
@@ -171,11 +178,14 @@ export class ImeiService {
     const trimmed = imeis.map(i => i.trim()).filter(Boolean);
     const existing = await this.prisma.imeiDevice.findMany({
       where: { imei: { in: trimmed } },
-      select: { imei: true },
+      include: { product: { select: { isActive: true } } },
     });
+    const activeDuplicates = existing
+      .filter(e => e.product.isActive || e.status !== 'AVAILABLE')
+      .map(e => e.imei);
     return {
-      duplicates: existing.map(e => e.imei),
-      valid: trimmed.filter(i => !existing.some(e => e.imei === i)),
+      duplicates: activeDuplicates,
+      valid: trimmed.filter(i => !activeDuplicates.includes(i)),
     };
   }
 }

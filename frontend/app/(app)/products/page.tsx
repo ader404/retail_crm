@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogStickyActions }
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Switch } from '@/components/ui/switch'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { BarcodeScannerDialog } from '@/components/barcode/barcode-scanner-dialog'
 import { AuthImage } from '@/components/ui/auth-image'
 import { Pagination } from '@/components/ui/pagination'
@@ -88,6 +89,7 @@ export default function ProductsPage() {
   const [inlineBrandName, setInlineBrandName] = useState('')
   const [scannerOpen, setScannerOpen] = useState(false)
   const [formScannerOpen, setFormScannerOpen] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState<Product | null>(null)
   const [stockDialogOpen, setStockDialogOpen] = useState(false)
   const [scannedBarcode, setScannedBarcode] = useState('')
   const [scannedProduct, setScannedProduct] = useState<Product | null>(null)
@@ -198,7 +200,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
   })
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/products/${id}`),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['products-all'] }); queryClient.invalidateQueries({ queryKey: ['pos-products'] }); toast.success(t('toasts.productDeactivated')) },
+    onSuccess: () => { setDeleteConfirm(null); queryClient.invalidateQueries({ queryKey: ['products-all'] }); queryClient.invalidateQueries({ queryKey: ['pos-products'] }); toast.success(t('toasts.productDeactivated')) },
     onError: () => toast.error(t('toasts.failedDeactivate')),
   })
   const createCatMutation = useMutation({
@@ -708,7 +710,7 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
                       <TableCell>
                         <div className="flex items-center gap-1">
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(p)}><Pencil className="h-3.5 w-3.5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteMutation.mutate(p.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDeleteConfirm(p)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1035,6 +1037,27 @@ const { data: imeiSearchResults = [], isLoading: imeiSearchLoading } = useQuery<
         onClose={() => setFormScannerOpen(false)}
         onDetected={(code) => { setFormScannerOpen(false); handleFormBarcodeScanned(code) }}
       />
+
+      <AlertDialog open={!!deleteConfirm} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('deleteConfirm.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('deleteConfirm.description', { name: deleteConfirm?.name ?? '' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tRoot('actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteConfirm && deleteMutation.mutate(deleteConfirm.id)}
+              disabled={deleteMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteMutation.isPending ? t('deleteConfirm.deleting') : tRoot('actions.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Add stock dialog (after scanning a known product) */}
       <Dialog open={stockDialogOpen} onOpenChange={(open) => !open && closeStockDialog()}>

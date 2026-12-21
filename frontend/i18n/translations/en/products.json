@@ -37,6 +37,11 @@
   "imeiTrackingEnabled": "IMEI tracking enabled",
   "imeiTrackingDisabled": "IMEI tracking disabled",
   "imeiBadge": "IMEI",
+  "deleteConfirm": {
+    "title": "Delete product?",
+    "description": "Are you sure you want to delete \"{name}\"? This action will deactivate the product.",
+    "deleting": "Deleting..."
+  },
   "toasts": {
     "productCreated": "Product created",
     "productUpdated": "Product updated",

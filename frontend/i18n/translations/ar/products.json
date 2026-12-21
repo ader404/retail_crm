@@ -37,6 +37,11 @@
   "imeiTrackingEnabled": "تتبع IMEI مفعّل",
   "imeiTrackingDisabled": "تتبع IMEI معطّل",
   "imeiBadge": "IMEI",
+  "deleteConfirm": {
+    "title": "حذف المنتج؟",
+    "description": "هل أنت متأكد من رغبتك في حذف \"{name}\"؟ سيؤدي هذا الإجراء إلى إلغاء تنشيط المنتج.",
+    "deleting": "جارٍ الحذف..."
+  },
   "toasts": {
     "productCreated": "تم إنشاء المنتج",
     "productUpdated": "تم تحديث المنتج",

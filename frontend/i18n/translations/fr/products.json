@@ -37,6 +37,11 @@
   "imeiTrackingEnabled": "Suivi IMEI activé",
   "imeiTrackingDisabled": "Suivi IMEI désactivé",
   "imeiBadge": "IMEI",
+  "deleteConfirm": {
+    "title": "Supprimer le produit ?",
+    "description": "Voulez-vous vraiment supprimer « {name} » ? Cette action désactivera le produit.",
+    "deleting": "Suppression..."
+  },
   "toasts": {
     "productCreated": "Produit créé",
     "productUpdated": "Produit mis à jour",
